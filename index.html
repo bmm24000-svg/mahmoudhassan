@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مأموريات السادة العاملين بصحة المرأة والسائقين</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f1f5f9;
+      margin: 0;
+      padding: 0;
+      color: #0f172a;
+    }
+
+    .navbar {
+      background: #1e293b;
+      color: #ffffff;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .navbar h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .nav-btn {
+      background: #059669;
+      color: #ffffff;
+      border: none;
+      padding: 9px 15px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
+    }
+
+    .nav-btn.blue { background: #2563eb; }
+    .nav-btn.gray { background: #475569; }
+    .nav-btn.red { background: #dc2626; padding: 6px 12px; font-size: 12px; }
+
+    .container {
+      max-width: 1040px;
+      margin: 22px auto;
+      padding: 0 14px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+      border: 1px solid #e2e8f0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #ffffff;
+    }
+
+    .days-box {
+      background: #eff6ff;
+      border-color: #93c5fd !important;
+      color: #1d4ed8;
+      font-weight: bold;
+    }
+
+    .submit-btn {
+      width: 100%;
+      padding: 13px;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 16px;
+    }
+
+    .submit-btn.green { background: #059669; margin-top: 0; }
+    .submit-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-box.highlight {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .stat-box h3 { margin: 0; font-size: 24px; color: #1d4ed8; }
+    .stat-box p { margin: 5px 0 0 0; font-size: 13px; color: #475569; font-weight: 600; }
+
+    table { width: 100%; border-collapse: collapse; min-width: 720px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: right; font-size: 13px; }
+    th { background: #f8fafc; color: #475569; }
+
+    .badge-err { background: #fee2e2; color: #b91c1c; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 12px; display: inline-block; }
+    .badge-ok { background: #dcfce7; color: #15803d; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 12px; display: inline-block; }
+
+    .user-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 720px) {
+      .grid-2, .grid-3, .stats-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="navbar">
+    <h2 id="pageTitle">مأموريات السادة العاملين بصحة المرأة والسائقين</h2>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="nav-btn gray hidden" id="logoutUserBtn">خروج</button>
+      <button type="button" class="nav-btn gray hidden" id="backToFormBtn">واجهة التسجيل</button>
+      <button type="button" class="nav-btn" id="toggleAdminBtn">لوحة التحكم والفلاتر</button>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- شاشة دخول الموظف باليوزر نيم والباسورد -->
+    <div id="authCard" class="card" style="max-width: 450px; margin: 35px auto;">
+      <h3 style="margin-top:0;">تسجيل دخول العاملين والسائقين</h3>
+      <p style="font-size:13px; color:#64748b;">أدخل اسم المستخدم وكلمة السر للدخول مباشرة إلى صفحة تسجيل المأموريات</p>
+
+      <div style="margin-bottom:12px;">
+        <label for="loginUsername">اسم المستخدم (Username) *</label>
+        <input type="text" id="loginUsername" placeholder="اكتب اسم المستخدم">
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label for="loginPassword">كلمة السر (Password) *</label>
+        <input type="password" id="loginPassword" placeholder="اكتب كلمة السر">
+      </div>
+
+      <button type="button" class="submit-btn" id="loginSubmitBtn">دخول</button>
+      <div id="loginMsg" style="margin-top:12px; text-align:center;"></div>
+    </div>
+
+    <!-- واجهة تسجيل المأمورية (الـ 4 خانات الأساسية) -->
+    <div id="formCard" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; gap:10px; flex-wrap:wrap;">
+        <h3 style="margin:0;">مأموريات السادة العاملين بصحة المرأة والسائقين</h3>
+        <span id="currentUserBadge" class="badge-ok">المستخدم: -</span>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label for="personName">1. الاسم *</label>
+        <input type="text" id="personName" placeholder="اكتب اسم الموظف أو السائق">
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label for="placeSelect">2. المكان *</label>
+        <select id="placeSelect">
+          <option value="" selected disabled>اختر مكان المأمورية</option>
+          <option value="جراج الوحدات المتنقلة لصحة المراة بالعباسية">جراج الوحدات المتنقلة لصحة المراة بالعباسية</option>
+          <option value="الداخلة محافظة الوادي الجديد العمل بفان 5">الداخلة محافظة الوادي الجديد العمل بفان 5</option>
+          <option value="مستشفي الداخلة العام محافظة الوادي الجديد العمل بفان5">مستشفي الداخلة العام محافظة الوادي الجديد العمل بفان5</option>
+          <option value="مستشفي القصير محافظة البحر الأحمر العمل بفان 6">مستشفي القصير محافظة البحر الأحمر العمل بفان 6</option>
+          <option value="مستشفي شلاتين العام محافظة البحر الأحمر العمل بفان 6">مستشفي شلاتين العام محافظة البحر الأحمر العمل بفان 6</option>
+          <option value="_CUSTOM_">مكان آخر (كتابة يدوية)...</option>
+        </select>
+      </div>
+
+      <div class="hidden" id="customPlaceBox" style="margin-bottom:14px;">
+        <label for="customPlaceInput">اكتب اسم المكان الجديد *</label>
+        <input type="text" id="customPlaceInput" placeholder="اكتب المكان بالتفصيل...">
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label for="fromDate">3. من تاريخ *</label>
+          <input type="date" id="fromDate">
+        </div>
+        <div>
+          <label for="toDate">إلى تاريخ *</label>
+          <input type="date" id="toDate">
+        </div>
+        <div>
+          <label for="daysCount">4. عدد الأيام</label>
+          <input type="number" id="daysCount" class="days-box" min="1" placeholder="يُحسب تلقائياً">
+        </div>
+      </div>
+
+      <button type="button" class="submit-btn" id="saveMissionBtn">تسجيل المأمورية</button>
+      <div id="saveMsg" style="margin-top:12px; text-align:center; font-weight:bold;"></div>
+    </div>
+
+    <!-- لوحة التحكم والفلاتر -->
+    <div id="adminCard" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">إضافة حسابات الموظفين والسائقين (يوزر نيم وباسورد)</h3>
+        <div class="grid-3" style="align-items:end; margin-bottom:14px;">
+          <div>
+            <label for="newEmpUser">اسم المستخدم (Username) *</label>
+            <input type="text" id="newEmpUser" placeholder="مثال: mohamed">
+          </div>
+          <div>
+            <label for="newEmpPass">كلمة السر (Password) *</label>
+            <input type="text" id="newEmpPass" placeholder="مثال: 1234">
+          </div>
+          <div>
+            <button type="button" class="submit-btn green" id="addEmpAccountBtn">إضافة حساب</button>
+          </div>
+        </div>
+        <div id="usersListBox"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">الفلاتر وحساب أيام الشهر</h3>
+        <div class="grid-3">
+          <div>
+            <label for="filterName">فلترة بالاسم</label>
+            <select id="filterName">
+              <option value="">كل الأسماء</option>
+            </select>
+          </div>
+          <div>
+            <label for="filterMonth">فلترة بالشهر</label>
+            <select id="filterMonth">
+              <option value="">كل الشهور</option>
+              <option value="01">يناير (01)</option>
+              <option value="02">فبراير (02)</option>
+              <option value="03">مارس (03)</option>
+              <option value="04">أبريل (04)</option>
+              <option value="05">مايو (05)</option>
+              <option value="06">يونيو (06)</option>
+              <option value="07">يوليو (07)</option>
+              <option value="08">أغسطس (08)</option>
+              <option value="09">سبتمبر (09)</option>
+              <option value="10">أكتوبر (10)</option>
+              <option value="11">نوفمبر (11)</option>
+              <option value="12">ديسمبر (12)</option>
+            </select>
+          </div>
+          <div>
+            <label for="filterPlace">فلترة بالمكان</label>
+            <select id="filterPlace">
+              <option value="">كل الأماكن</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box highlight">
+          <h3 id="monthDaysNum">0</h3>
+          <p id="monthDaysLabel">إجمالي عدد الأيام في الشهر</p>
+        </div>
+        <div class="stat-box">
+          <h3 id="totalMissionsNum">0</h3>
+          <p>إجمالي عدد المأموريات</p>
+        </div>
+        <div class="stat-box">
+          <h3 id="totalNamesNum">0</h3>
+          <p>عدد الأسماء المسجلة</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+          <h3 style="margin:0;">سجل المأموريات</h3>
+          <button type="button" class="nav-btn blue" id="refreshBtn">تحديث البيانات</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>الاسم</th>
+                <th>المكان</th>
+                <th>من تاريخ</th>
+                <th>إلى تاريخ</th>
+                <th>عدد الأيام</th>
+                <th>وقت التسجيل</th>
+              </tr>
+            </thead>
+            <tbody id="adminTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxkjPNT5dCpfxIEvfMFhKStoLicHHBKrunlqpRwKH4-20omn4HQoPIUgjJO_uzNnsyg/exec";
+    const ADMIN_PASS = "123456";
+
+    let staffAccounts = JSON.parse(localStorage.getItem("staffAccountsList") || "[]");
+    let loggedInUser = localStorage.getItem("loggedInStaffUser") || "";
+    let missionRows = [];
+
+    const authCard = document.getElementById("authCard");
+    const formCard = document.getElementById("formCard");
+    const adminCard = document.getElementById("adminCard");
+    const pageTitle = document.getElementById("pageTitle");
+    const backToFormBtn = document.getElementById("backToFormBtn");
+    const logoutUserBtn = document.getElementById("logoutUserBtn");
+
+    function showEmployeeView() {
+      adminCard.classList.add("hidden");
+      backToFormBtn.classList.add("hidden");
+      pageTitle.textContent = "مأموريات السادة العاملين بصحة المرأة والسائقين";
+
+      const validUser = staffAccounts.find(function(u) { return u.username === loggedInUser; });
+      if (validUser) {
+        authCard.classList.add("hidden");
+        formCard.classList.remove("hidden");
+        logoutUserBtn.classList.remove("hidden");
+        document.getElementById("currentUserBadge").textContent = "المستخدم: " + validUser.username;
+        if (!document.getElementById("personName").value) {
+          document.getElementById("personName").value = validUser.username;
+        }
+      } else {
+        formCard.classList.add("hidden");
+        logoutUserBtn.classList.add("hidden");
+        authCard.classList.remove("hidden");
+      }
+    }
+
+    async function syncAccountsFromSheet() {
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "getAccounts" })
+        });
+        const data = await res.json();
+        if (data && data.status === "success" && Array.isArray(data.accounts)) {
+          staffAccounts = data.accounts;
+          localStorage.setItem("staffAccountsList", JSON.stringify(staffAccounts));
+          renderUsersList();
+        }
+      } catch (e) {}
+    }
+
+    function renderUsersList() {
+      const box = document.getElementById("usersListBox");
+      if (!staffAccounts.length) {
+        box.innerHTML = "<p style='color:#64748b; font-size:13px; margin:0;'>لم يتم إضافة حسابات بعد</p>";
+        return;
+      }
+      box.innerHTML = "";
+      staffAccounts.forEach(function(acc) {
+        const div = document.createElement("div");
+        div.className = "user-item";
+
+        const info = document.createElement("span");
+        info.innerHTML = "<b>المستخدم:</b> " + acc.username + " &nbsp;|&nbsp; <b>كلمة السر:</b> " + acc.password;
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "nav-btn red";
+        delBtn.textContent = "حذف";
+        delBtn.addEventListener("click", async function() {
+          staffAccounts = staffAccounts.filter(function(item) { return item.username !== acc.username; });
+          localStorage.setItem("staffAccountsList", JSON.stringify(staffAccounts));
+          if (loggedInUser === acc.username) {
+            loggedInUser = "";
+            localStorage.removeItem("loggedInStaffUser");
+          }
+          renderUsersList();
+          try {
+            await fetch(SCRIPT_URL, {
+              method: "POST",
+              mode: "no-cors",
+              headers: { "Content-Type": "text/plain" },
+              body: JSON.stringify({ action: "deleteAccount", username: acc.username })
+            });
+          } catch (e) {}
+        });
+
+        div.appendChild(info);
+        div.appendChild(delBtn);
+        box.appendChild(div);
+      });
+    }
+
+    document.getElementById("addEmpAccountBtn").addEventListener("click", async function() {
+      const u = document.getElementById("newEmpUser").value.trim();
+      const p = document.getElementById("newEmpPass").value.trim();
+
+      if (!u || !p) {
+        alert("من فضلك اكتب اسم المستخدم وكلمة السر");
+        return;
+      }
+
+      const existingIdx = staffAccounts.findIndex(function(item) { return item.username === u; });
+      if (existingIdx >= 0) {
+        staffAccounts[existingIdx].password = p;
+      } else {
+        staffAccounts.push({ username: u, password: p });
+      }
+
+      localStorage.setItem("staffAccountsList", JSON.stringify(staffAccounts));
+      document.getElementById("newEmpUser").value = "";
+      document.getElementById("newEmpPass").value = "";
+      renderUsersList();
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "saveAccount", username: u, password: p })
+        });
+      } catch (e) {}
+
+      alert("تم حفظ الحساب في الشيت بنجاح: " + u);
+    });
+
+    document.getElementById("loginSubmitBtn").addEventListener("click", async function() {
+      const u = document.getElementById("loginUsername").value.trim();
+      const p = document.getElementById("loginPassword").value.trim();
+      const msg = document.getElementById("loginMsg");
+
+      if (!u || !p) {
+        msg.innerHTML = "<span class='badge-err'>اكتب اسم المستخدم وكلمة السر</span>";
+        return;
+      }
+
+      await syncAccountsFromSheet();
+
+      const found = staffAccounts.find(function(acc) {
+        return acc.username === u && acc.password === p;
+      });
+
+      if (found) {
+        msg.innerHTML = "";
+        loggedInUser = found.username;
+        localStorage.setItem("loggedInStaffUser", found.username);
+        document.getElementById("personName").value = found.username;
+        showEmployeeView();
+      } else {
+        msg.innerHTML = "<span class='badge-err'>اسم المستخدم أو كلمة السر غير صحيحة</span>";
+      }
+    });
+
+    logoutUserBtn.addEventListener("click", function() {
+      loggedInUser = "";
+      localStorage.removeItem("loggedInStaffUser");
+      document.getElementById("loginUsername").value = "";
+      document.getElementById("loginPassword").value = "";
+      document.getElementById("personName").value = "";
+      showEmployeeView();
+    });
+
+    document.getElementById("toggleAdminBtn").addEventListener("click", function() {
+      if (!adminCard.classList.contains("hidden")) {
+        showEmployeeView();
+        return;
+      }
+      const pass = prompt("أدخل كلمة سر لوحة التحكم:");
+      if (pass === null) return;
+      if (pass.trim() === ADMIN_PASS) {
+        authCard.classList.add("hidden");
+        formCard.classList.add("hidden");
+        logoutUserBtn.classList.add("hidden");
+        adminCard.classList.remove("hidden");
+        backToFormBtn.classList.remove("hidden");
+        pageTitle.textContent = "لوحة التحكم والفلاتر";
+        renderUsersList();
+        syncAccountsFromSheet();
+        loadMissionsFromSheet();
+      } else {
+        alert("كلمة السر غير صحيحة");
+      }
+    });
+
+    backToFormBtn.addEventListener("click", showEmployeeView);
+
+    document.getElementById("placeSelect").addEventListener("change", function() {
+      const customBox = document.getElementById("customPlaceBox");
+      if (this.value === "_CUSTOM_") {
+        customBox.classList.remove("hidden");
+      } else {
+        customBox.classList.add("hidden");
+        document.getElementById("customPlaceInput").value = "";
+      }
+    });
+
+    function calcDays() {
+      const f = document.getElementById("fromDate").value;
+      const t = document.getElementById("toDate").value;
+      const dInput = document.getElementById("daysCount");
+      if (!f || !t) { dInput.value = ""; return; }
+      const d1 = new Date(f + "T00:00:00");
+      const d2 = new Date(t + "T00:00:00");
+      const diff = Math.floor((d2 - d1) / (1000 * 60 * 60 * 24));
+      if (diff < 0) {
+        dInput.value = "";
+        alert("تاريخ (إلى) يجب أن يكون بعد أو يساوي تاريخ (من)");
+        return;
+      }
+      dInput.value = diff + 1;
+    }
+
+    document.getElementById("fromDate").addEventListener("change", calcDays);
+    document.getElementById("toDate").addEventListener("change", calcDays);
+
+    document.getElementById("saveMissionBtn").addEventListener("click", async function() {
+      const personName = document.getElementById("personName").value.trim() || loggedInUser;
+      const placeSel = document.getElementById("placeSelect").value;
+      const place = placeSel === "_CUSTOM_" ? document.getElementById("customPlaceInput").value.trim() : placeSel;
+      const fromDate = document.getElementById("fromDate").value;
+      const toDate = document.getElementById("toDate").value;
+      const daysCount = document.getElementById("daysCount").value;
+      const saveMsg = document.getElementById("saveMsg");
+      const btn = this;
+
+      if (!personName || !place || !fromDate || !toDate) {
+        saveMsg.style.color = "#dc2626";
+        saveMsg.textContent = "من فضلك أكمل الاسم والمكان وتاريخ البداية والنهاية";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "جاري التسجيل...";
+      saveMsg.style.color = "#2563eb";
+      saveMsg.textContent = "جاري إرسال البيانات...";
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({
+            action: "saveMission",
+            employee: personName,
+            place: place,
+            fromDate: fromDate,
+            toDate: toDate,
+            daysCount: daysCount,
+            notes: ""
+          })
+        });
+
+        document.getElementById("placeSelect").selectedIndex = 0;
+        document.getElementById("customPlaceInput").value = "";
+        document.getElementById("customPlaceBox").classList.add("hidden");
+        document.getElementById("fromDate").value = "";
+        document.getElementById("toDate").value = "";
+        document.getElementById("daysCount").value = "";
+
+        saveMsg.style.color = "#16a34a";
+        saveMsg.textContent = "تم تسجيل المأمورية بنجاح ✓";
+      } catch (err) {
+        saveMsg.style.color = "#dc2626";
+        saveMsg.textContent = "تعذر الإرسال، راجع الاتصال أو رابط السكريبت";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "تسجيل المأمورية";
+      }
+    });
+
+    function extractMonth(dateStr) {
+      if (!dateStr) return "";
+      const txt = String(dateStr).trim();
+      const isoMatch = txt.match(/^\d{4}[-/](\d{2})[-/]\d{1,2}/);
+      if (isoMatch) return isoMatch[1];
+      const dmyMatch = txt.match(/^\d{1,2}[-/](\d{1,2})[-/]\d{4}/);
+      if (dmyMatch) return dmyMatch[1].padStart(2, "0");
+      const parsed = new Date(txt);
+      if (!isNaN(parsed.getTime())) {
+        return String(parsed.getMonth() + 1).padStart(2, "0");
+      }
+      return "";
+    }
+
+    async function loadMissionsFromSheet() {
+      const tbody = document.getElementById("adminTbody");
+      tbody.innerHTML = "<tr><td colspan='6' style='text-align:center;'>جاري تحميل البيانات...</td></tr>";
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "getAdminData" })
+        });
+        const data = await res.json();
+        if (data && data.status === "success" && Array.isArray(data.data)) {
+          missionRows = data.data;
+          fillFilters();
+          renderTable();
+        } else {
+          tbody.innerHTML = "<tr><td colspan='6' style='text-align:center; color:#dc2626;'>تعذر قراءة البيانات من الشيت</td></tr>";
+        }
+      } catch (err) {
+        tbody.innerHTML = "<tr><td colspan='6' style='text-align:center; color:#dc2626;'>حدث خطأ أثناء جلب البيانات</td></tr>";
+      }
+    }
+
+    function fillFilters() {
+      const nameSel = document.getElementById("filterName");
+      const placeSel = document.getElementById("filterPlace");
+      const names = [...new Set(missionRows.map(function(r) { return r.employee; }).filter(Boolean))];
+      const places = [...new Set(missionRows.map(function(r) { return r.place; }).filter(Boolean))];
+
+      nameSel.innerHTML = "<option value=''>كل الأسماء</option>" + names.map(function(n) { return "<option value='" + n + "'>" + n + "</option>"; }).join("");
+      placeSel.innerHTML = "<option value=''>كل الأماكن</option>" + places.map(function(p) { return "<option value='" + p + "'>" + p + "</option>"; }).join("");
+      document.getElementById("totalNamesNum").textContent = names.length;
+    }
+
+    function renderTable() {
+      const fName = document.getElementById("filterName").value;
+      const fMonth = document.getElementById("filterMonth").value;
+      const fPlace = document.getElementById("filterPlace").value;
+
+      const filtered = missionRows.filter(function(r) {
+        const okName = !fName || r.employee === fName;
+        const rowMonth = extractMonth(r.fromDate) || extractMonth(r.toDate);
+        const okMonth = !fMonth || rowMonth === fMonth;
+        const okPlace = !fPlace || r.place === fPlace;
+        return okName && okMonth && okPlace;
+      });
+
+      const daysSum = filtered.reduce(function(acc, r) { return acc + (Number(r.daysCount) || 0); }, 0);
+      document.getElementById("monthDaysNum").textContent = daysSum;
+      document.getElementById("totalMissionsNum").textContent = filtered.length;
+
+      const labelEl = document.getElementById("monthDaysLabel");
+      if (fName && fMonth) {
+        labelEl.textContent = "إجمالي أيام (" + fName + ") في شهر (" + fMonth + ")";
+      } else if (fName) {
+        labelEl.textContent = "إجمالي أيام (" + fName + ")";
+      } else if (fMonth) {
+        labelEl.textContent = "إجمالي عدد الأيام في شهر (" + fMonth + ")";
+      } else {
+        labelEl.textContent = "إجمالي عدد الأيام في الشهر";
+      }
+
+      const tbody = document.getElementById("adminTbody");
+      if (!filtered.length) {
+        tbody.innerHTML = "<tr><td colspan='6' style='text-align:center;'>لا توجد بيانات مسجلة</td></tr>";
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(function(r) {
+        return "<tr>" +
+          "<td><b>" + (r.employee || "-") + "</b></td>" +
+          "<td>" + (r.place || "-") + "</td>" +
+          "<td>" + (r.fromDate || "-") + "</td>" +
+          "<td>" + (r.toDate || "-") + "</td>" +
+          "<td><b>" + (r.daysCount || "-") + "</b></td>" +
+          "<td>" + (r.time || "-") + "</td>" +
+        "</tr>";
+      }).join("");
+    }
+
+    document.getElementById("filterName").addEventListener("change", renderTable);
+    document.getElementById("filterMonth").addEventListener("change", renderTable);
+    document.getElementById("filterPlace").addEventListener("change", renderTable);
+    document.getElementById("refreshBtn").addEventListener("click", loadMissionsFromSheet);
+
+    showEmployeeView();
+    syncAccountsFromSheet();
+  </script>
+</body>
+</html>
