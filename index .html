@@ -1,0 +1,2057 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>لوحة أجهزة الأشعة</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    :root { --bg:#f1f5f9; --card:#fff; --ink:#0f172a; --muted:#64748b; --teal:#0f766e; --line:#e2e8f0; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,Tahoma,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    .layout { display:grid; grid-template-columns:250px minmax(0,1fr); min-height:100vh; }
+    .sidebar { background:#0f172a; color:#fff; padding:20px 14px; display:flex; flex-direction:column; gap:8px; }
+    .sidebar h2 { margin:0 0 6px; font-size:18px; }
+    .sidebar small { color:#94a3b8; display:block; margin-bottom:10px; }
+    .nav-btn { width:100%; text-align:right; padding:10px 14px; border-radius:10px; border:0; background:transparent; color:#e2e8f0; font-size:14px; font-weight:600; cursor:pointer; }
+    .nav-btn.active, .nav-btn:hover { background:var(--teal); color:#fff; }
+    .main { padding:20px; max-width:1440px; width:100%; margin:0 auto; min-width:0; }
+    .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:16px; border:1px solid var(--line); }
+    .topbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+    .filters, .grid-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:10px; margin-top:12px; }
+    .combo-box { display:flex; flex-direction:column; gap:6px; }
+    .combo-box label { font-size:12px; color:var(--muted); font-weight:600; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:12px; margin-bottom:16px; }
+    .kpi { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+    .kpi .lbl { font-size:12px; color:var(--muted); }
+    .kpi .val { font-size:23px; font-weight:700; margin-top:4px; }
+    input, select, button { padding:9px 12px; border-radius:9px; border:1px solid #cbd5e1; font-size:14px; background:#fff; color:var(--ink); width:100%; }
+    button { width:auto; }
+    button.primary { background:var(--teal); color:#fff; border:0; font-weight:600; cursor:pointer; }
+    button.secondary { background:#e2e8f0; color:#0f172a; border:0; font-weight:600; cursor:pointer; }
+    button.danger { background:#b91c1c; color:#fff; border:0; font-weight:600; cursor:pointer; }
+    button.small { padding:5px 9px; font-size:12px; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; }
+    th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:right; font-size:14px; white-space:nowrap; }
+    th { background:#f8fafc; }
+    .msg { margin-top:10px; font-weight:600; font-size:14px; }
+    .ok { color:#15803d; } .err { color:#b91c1c; }
+    .hidden { display:none !important; }
+    .charts-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+    .charts-grid > * { min-width:0; }
+    .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+    .b-install { background:#dcfce7; color:#166534; }
+    .b-scrap { background:#fee2e2; color:#991b1b; }
+    .b-transfer { background:#dbeafe; color:#1e40af; }
+    .b-update { background:#fef9c3; color:#854d0e; }
+    .b-fault { background:#fee2e2; color:#991b1b; }
+    .b-contract { background:#dbeafe; color:#1e40af; }
+    .b-util { background:#dcfce7; color:#166534; }
+    .sub-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .sub-tab { background:#e2e8f0; color:#0f172a; border:0; padding:9px 16px; border-radius:999px; font-weight:600; cursor:pointer; width:auto; }
+    .sub-tab.active { background:var(--teal); color:#fff; }
+    .note { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; color:#334155; margin-top:12px; line-height:1.7; }
+    .picker-row { display:grid; grid-template-columns:1fr 2fr; gap:10px; }
+    .picker-list { max-height:260px; overflow-y:auto; border:1px solid var(--line); border-radius:10px; margin-top:8px; }
+    .util-row { display:grid; grid-template-columns:1fr 130px; gap:10px; align-items:center; padding:8px 4px; border-bottom:1px solid var(--line); }
+    .util-row .nm { font-size:14px; }
+    .util-row .nm small { display:block; color:var(--muted); font-size:12px; }
+    .edit-panel { border:1px solid var(--teal); border-radius:12px; padding:14px; margin-top:12px; background:#f0fdfa; }
+    .sel-row { cursor:pointer; }
+    .sel-row:hover td { background:#f1f5f9; }
+    .sel-row.on td { background:#ccfbf1; }
+    .mono { font-variant-numeric:tabular-nums; }
+    @media (max-width:860px) { .layout { grid-template-columns:1fr; } .picker-row { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <h2>لوحة أجهزة الأشعة</h2>
+    <small id="connStatus">غير متصل بـ Supabase</small>
+    <button class="nav-btn active" data-tab="addDevice" onclick="switchTab('addDevice', this)">1. إضافة جهاز جديد</button>
+    <button class="nav-btn" data-tab="updateDevice" onclick="switchTab('updateDevice', this)">2. تحديث جهاز</button>
+    <button class="nav-btn" data-tab="contracts" onclick="switchTab('contracts', this)">3. عقود الصيانة</button>
+    <button class="nav-btn" data-tab="faults" onclick="switchTab('faults', this)">4. الأعطال</button>
+    <button class="nav-btn" data-tab="decommission" onclick="switchTab('decommission', this)">5. التكهين</button>
+    <button class="nav-btn" data-tab="utilization" onclick="switchTab('utilization', this)">6. معدلات التردد</button>
+    <button class="nav-btn" data-tab="logs" onclick="switchTab('logs', this)">7. آخر التحديثات</button>
+    <button class="nav-btn mgr-only" data-tab="registrations" onclick="switchTab('registrations', this)">8. متابعة التسجيلات</button>
+    <button class="nav-btn" data-tab="dashboard" onclick="switchTab('dashboard', this)">9. لوحة المؤشرات</button>
+    <div style="margin-top:auto; padding-top:14px; border-top:1px solid #1e293b;">
+      <button class="nav-btn" onclick="toggleConfig()">إعدادات الاتصال</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="configCard" class="card">
+      <div class="topbar">
+        <strong>إعدادات Supabase</strong>
+        <button class="primary" onclick="refreshAll()">تحديث البيانات</button>
+      </div>
+      <div class="filters">
+        <input id="sbUrl" placeholder="Project URL (https://xxxx.supabase.co)" />
+        <input id="sbKey" placeholder="anon / publishable key" />
+        <button class="primary" onclick="saveConfig()">حفظ واتصال</button>
+        <button class="danger" onclick="clearConfig()">مسح</button>
+      </div>
+      <div id="connMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <div class="topbar">
+        <strong>الفلاتر والصلاحية الحالية</strong>
+        <select id="roleMode" onchange="applyRoleMode()">
+          <option value="director">عرض المدير (كل المحافظات)</option>
+          <option value="gov">عرض محافظة محددة</option>
+        </select>
+      </div>
+      <div class="filters">
+        <select id="filterGov" onchange="onGlobalFilterChange()"><option value="">كل المحافظات</option></select>
+        <select id="filterSector" onchange="onGlobalFilterChange()"><option value="">كل القطاعات</option></select>
+        <select id="filterType" onchange="onGlobalFilterChange()"><option value="">كل الأنواع</option></select>
+        <input id="filterFacility" placeholder="بحث باسم المنشأة..." oninput="onGlobalFilterChange()" />
+      </div>
+      <div id="roleNote" class="note hidden"></div>
+    </div>
+
+    <section id="tab-addDevice">
+      <div class="card">
+        <h3 style="margin:0 0 6px;">إضافة جهاز جديد</h3>
+        <small style="color:var(--muted);">كل الحقول اختيار من قائمة. مفيش كتابة يدوية في الفورم ده خالص.</small>
+        <form id="newDeviceForm" onsubmit="submitNewDevice(event)">
+          <div class="grid-form">
+            <div class="combo-box">
+              <label>المحافظة</label>
+              <select id="nGov" required onchange="syncNewDeviceCombos()"></select>
+            </div>
+            <div class="combo-box">
+              <label>المنشأة</label>
+              <select id="nFacility" required></select>
+            </div>
+            <div class="combo-box">
+              <label>القطاع</label>
+              <select id="nSector"></select>
+            </div>
+            <div class="combo-box">
+              <label>نوع المنشأة</label>
+              <select id="nFacilityType"></select>
+            </div>
+            <div class="combo-box">
+              <label>نوع الجهاز</label>
+              <select id="nType" required></select>
+            </div>
+            <div class="combo-box">
+              <label>الماركة</label>
+              <select id="nBrand"></select>
+            </div>
+            <div class="combo-box">
+              <label>سنة التشغيل</label>
+              <select id="nYear" onchange="syncStatusFromYear()"></select>
+            </div>
+            <div class="combo-box">
+              <label>تاريخ التشغيل الأصلي (اختياري)</label>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+                <select id="nOrigDay"><option value="">يوم</option></select>
+                <select id="nOrigMonth"><option value="">شهر</option></select>
+                <select id="nOrigYear"><option value="">سنة</option></select>
+              </div>
+            </div>
+            <div class="combo-box">
+              <label>عقد الصيانة</label>
+              <select id="nContract"></select>
+            </div>
+            <div class="combo-box">
+              <label>الضمان</label>
+              <select id="nWarranty"></select>
+            </div>
+            <div class="combo-box">
+              <label>الحالة (تصنيف العمر)</label>
+              <select id="nStatus"></select>
+            </div>
+          </div>
+          <div style="margin-top:14px;">
+            <button class="primary" type="submit">حفظ الجهاز في Supabase وتحديث الأرقام</button>
+          </div>
+        </form>
+        <div id="newDevMsg" class="msg"></div>
+      </div>
+    </section>
+
+    <section id="tab-updateDevice" class="hidden">
+      <div class="card">
+        <div class="topbar">
+          <h3 style="margin:0;">تحديث جهاز موجود</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input id="updSearch" placeholder="بحث: منشأة / نوع / ماركة / رقم..." oninput="renderUpdateTable(true)" style="min-width:260px;" />
+            <small id="updCount" style="color:var(--muted);"></small>
+          </div>
+        </div>
+        <div class="note">دوس على أي صف تختاره، تعدّل بياناته، وتدوس حفظ. الحفظ بيعدّل بيانات الجهاز نفسه ويسجّل الحركة في «آخر التحديثات» عشان تقدر ترجعها.</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>المنشأة</th><th>القطاع</th><th>نوع المنشأة</th><th>نوع الجهاز</th><th>الماركة</th><th>الحالة التشغيلية</th>
+              </tr>
+            </thead>
+            <tbody id="updBody"><tr><td colspan="6">في انتظار البيانات...</td></tr></tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="secondary" onclick="showMoreUpdateRows()">عرض المزيد</button>
+        </div>
+
+        <div id="updPanel" class="edit-panel hidden">
+          <div class="topbar">
+            <strong id="updPanelTitle">تعديل الجهاز</strong>
+            <button class="secondary" onclick="closeUpdatePanel()">إغلاق</button>
+          </div>
+          <div class="grid-form">
+            <div class="combo-box">
+              <label>المنشأة</label>
+              <select id="uFacilitySelect" onchange="toggleComboCustom('uFacilitySelect','uFacilityCustom')"></select>
+              <input id="uFacilityCustom" class="hidden" placeholder="اسم منشأة غير موجود في القائمة" />
+            </div>
+            <div class="combo-box">
+              <label>نوع الجهاز</label>
+              <select id="uTypeSelect" onchange="toggleComboCustom('uTypeSelect','uTypeCustom')"></select>
+              <input id="uTypeCustom" class="hidden" placeholder="نوع جهاز غير موجود في القائمة" />
+            </div>
+            <div class="combo-box">
+              <label>الماركة</label>
+              <select id="uBrandSelect" onchange="toggleComboCustom('uBrandSelect','uBrandCustom')"></select>
+              <input id="uBrandCustom" class="hidden" placeholder="ماركة غير موجودة في القائمة" />
+            </div>
+          </div>
+          <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="primary" onclick="saveDeviceUpdate()">حفظ التعديل</button>
+            <button class="secondary" onclick="closeUpdatePanel()">إلغاء</button>
+          </div>
+          <div id="updMsg" class="msg"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-contracts" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 6px;">عقد صيانة لجهاز</h3>
+        <small style="color:var(--muted);">اختر الجهاز الأول، وبعدين بيانات العقد.</small>
+        <div class="picker-row" style="margin-top:12px;">
+          <div class="combo-box">
+            <label>بحث عن الجهاز (منشأة / نوع / ماركة / رقم)</label>
+            <input id="cSearch" placeholder="اكتب جزء من اسم المنشأة أو نوع الجهاز..." oninput="fillDevicePicker('c', true)" />
+          </div>
+          <div class="combo-box">
+            <label>الجهاز</label>
+            <select id="cDevice" onchange="onContractDeviceChange()"></select>
+          </div>
+        </div>
+        <div id="cDeviceInfo" class="note hidden"></div>
+        <div class="grid-form">
+          <div class="combo-box">
+            <label>حالة العقد</label>
+            <select id="cStatus"><option value="يوجد">يوجد</option><option value="لا يوجد">لا يوجد</option><option value="في الضمان">في الضمان</option></select>
+          </div>
+          <div class="combo-box">
+            <label>رقم العقد</label>
+            <input id="cNumber" placeholder="رقم العقد" />
+          </div>
+          <div class="combo-box">
+            <label>شركة الصيانة</label>
+            <input id="cCompany" placeholder="اسم الشركة" />
+          </div>
+          <div class="combo-box">
+            <label>تاريخ البداية</label>
+            <input id="cStart" type="date" />
+          </div>
+          <div class="combo-box">
+            <label>تاريخ النهاية</label>
+            <input id="cEnd" type="date" />
+          </div>
+          <div class="combo-box">
+            <label>ملاحظات</label>
+            <input id="cNotes" placeholder="ملاحظات (اختياري)" />
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <button class="primary" onclick="submitContract()">حفظ العقد</button>
+        </div>
+        <div id="cMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <div class="topbar">
+          <h3 style="margin:0;">عقود مسجّلة</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input id="cListSearch" placeholder="بحث في العقود..." oninput="renderContracts()" />
+            <button class="secondary" onclick="exportContracts()">تصدير CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>التاريخ</th><th>المنشأة</th><th>الجهاز</th><th>الحالة</th><th>رقم العقد</th><th>الشركة</th><th>من</th><th>إلى</th><th>ملاحظات</th></tr>
+            </thead>
+            <tbody id="contractsBody"><tr><td colspan="9">في انتظار البيانات...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-faults" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 6px;">تسجيل عطل</h3>
+        <small style="color:var(--muted);">حالة الجهاز بتتغيّر تلقائياً من الداتابيز: «معطل = نعم» يخلي الجهاز معطل، وتاريخ الإصلاح يرجّعه شغال.</small>
+        <div class="picker-row" style="margin-top:12px;">
+          <div class="combo-box">
+            <label>بحث عن الجهاز (منشأة / نوع / ماركة / رقم)</label>
+            <input id="fSearch" placeholder="اكتب جزء من اسم المنشأة أو نوع الجهاز..." oninput="fillDevicePicker('f', true)" />
+          </div>
+          <div class="combo-box">
+            <label>الجهاز</label>
+            <select id="fDevice" onchange="onFaultDeviceChange()"></select>
+          </div>
+        </div>
+        <div id="fDeviceInfo" class="note hidden"></div>
+        <div class="grid-form">
+          <div class="combo-box">
+            <label>تاريخ العطل</label>
+            <input id="fFaultDate" type="date" />
+          </div>
+          <div class="combo-box">
+            <label>معطل</label>
+            <select id="fIsDown"><option value="true">نعم</option><option value="false">لا</option></select>
+          </div>
+          <div class="combo-box">
+            <label>وصف العطل</label>
+            <input id="fDescription" placeholder="وصف العطل" />
+          </div>
+          <div class="combo-box">
+            <label>تاريخ الإصلاح (اختياري)</label>
+            <input id="fRepairDate" type="date" />
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <button class="primary" onclick="submitFault()">حفظ العطل</button>
+        </div>
+        <div id="fMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <div class="topbar">
+          <h3 style="margin:0;">أحدث الأعطال</h3>
+          <button class="secondary" onclick="exportFaults()">تصدير CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>تاريخ العطل</th><th>المنشأة</th><th>الجهاز</th><th>معطل</th><th>الوصف</th><th>تاريخ الإصلاح</th></tr>
+            </thead>
+            <tbody id="faultsBody"><tr><td colspan="6">في انتظار البيانات...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-decommission" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 6px;">قرار تكهين</h3>
+        <small style="color:var(--muted);">«تحت التكهين» معناها الجهاز لسه موجود بس خارج التشغيل، و«تم التكهين» معناها خرج نهائي.</small>
+        <div class="picker-row" style="margin-top:12px;">
+          <div class="combo-box">
+            <label>بحث عن الجهاز (منشأة / نوع / ماركة / رقم)</label>
+            <input id="dSearch" placeholder="اكتب جزء من اسم المنشأة أو نوع الجهاز..." oninput="fillDevicePicker('d', true)" />
+          </div>
+          <div class="combo-box">
+            <label>الجهاز</label>
+            <select id="dDevice" onchange="onDecomDeviceChange()"></select>
+          </div>
+        </div>
+        <div id="dDeviceInfo" class="note hidden"></div>
+        <div class="grid-form">
+          <div class="combo-box">
+            <label>القرار</label>
+            <select id="dDecision"><option value="تحت التكهين">تحت التكهين</option><option value="تم التكهين">تم التكهين</option></select>
+          </div>
+          <div class="combo-box">
+            <label>تاريخ القرار</label>
+            <input id="dDate" type="date" />
+          </div>
+          <div class="combo-box">
+            <label>السبب</label>
+            <input id="dReason" placeholder="سبب التكهين" />
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <button class="primary" onclick="submitDecommission()">حفظ القرار</button>
+        </div>
+        <div id="dMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <div class="topbar">
+          <h3 style="margin:0;">أجهزة تحت التكهين / تم تكهينها</h3>
+          <button class="secondary" onclick="exportDecommission()">تصدير CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>تاريخ القرار</th><th>الحالة</th><th>المحافظة</th><th>المنشأة</th><th>الجهاز</th><th>الماركة</th><th>سنة التشغيل</th><th>السبب</th></tr>
+            </thead>
+            <tbody id="decomBody"><tr><td colspan="8">في انتظار البيانات...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-utilization" class="hidden">
+      <div class="card">
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-sub="entry" onclick="switchUtilTab('entry', this)">إدخال</button>
+          <button class="sub-tab" data-sub="kpi" onclick="switchUtilTab('kpi', this)">مؤشرات</button>
+          <button class="sub-tab" data-sub="export" onclick="switchUtilTab('export', this)">إصدار شيت إكسل</button>
+        </div>
+
+        <div id="util-entry">
+          <h3 style="margin:0 0 6px;">تسجيل معدل التردد اليومي</h3>
+          <small style="color:var(--muted);">صف واحد لكل جهاز في اليوم. سيب الخانة فاضية لو الجهاز مش مبلّغ عنه، واكتب 0 لو شغال ومعملش حالات.</small>
+          <div class="grid-form">
+            <div class="combo-box">
+              <label>التاريخ</label>
+              <input id="uDate" type="date" onchange="renderUtilEntry()" />
+            </div>
+            <div class="combo-box">
+              <label>المحافظة</label>
+              <select id="uGov" onchange="syncUtilFacilityOptions()"></select>
+            </div>
+            <div class="combo-box">
+              <label>المنشأة</label>
+              <select id="uFacility" onchange="renderUtilEntry()"></select>
+            </div>
+          </div>
+          <div id="uFacilityInfo" class="note hidden"></div>
+          <div id="uDeviceList" style="margin-top:12px;"></div>
+          <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="primary" onclick="saveUtilization()">حفظ المبلّغ عنه</button>
+            <button class="secondary" onclick="fillAllZero()">تعبئة الفاضي بصفر</button>
+            <button class="secondary" onclick="clearUtilInputs()">تفريغ الخانات</button>
+          </div>
+          <div id="uMsg" class="msg"></div>
+        </div>
+
+        <div id="util-kpi" class="hidden">
+          <h3 style="margin:0 0 6px;">مؤشرات معدلات التردد</h3>
+          <div class="grid-form">
+            <div class="combo-box">
+              <label>من تاريخ</label>
+              <input id="kFrom" type="date" onchange="renderUtilKpis()" />
+            </div>
+            <div class="combo-box">
+              <label>إلى تاريخ</label>
+              <input id="kTo" type="date" onchange="renderUtilKpis()" />
+            </div>
+            <div class="combo-box">
+              <label>المحافظة</label>
+              <select id="kGov" onchange="renderUtilKpis()"><option value="">كل المحافظات</option></select>
+            </div>
+            <div class="combo-box">
+              <label>القطاع</label>
+              <select id="kSector" onchange="renderUtilKpis()"><option value="">كل القطاعات</option></select>
+            </div>
+          </div>
+          <div class="kpis" style="margin-top:16px;">
+            <div class="kpi"><div class="lbl">إجمالي الحالات</div><div id="kTotalCases" class="val">0</div></div>
+            <div class="kpi"><div class="lbl">أجهزة مبلّغ عنها</div><div id="kDevices" class="val">0</div></div>
+            <div class="kpi"><div class="lbl">متوسط الحالات لكل جهاز</div><div id="kRate" class="val">0</div></div>
+            <div class="kpi"><div class="lbl">أيام مبلّغ عنها</div><div id="kDays" class="val">0</div></div>
+            <div class="kpi"><div class="lbl">أعلى منشأة</div><div id="kTop" class="val" style="font-size:15px;">—</div></div>
+            <div class="kpi"><div class="lbl">أقل منشأة</div><div id="kLow" class="val" style="font-size:15px;">—</div></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>المنشأة</th><th>المحافظة</th><th>القطاع</th><th>الحالات</th><th>الأجهزة</th><th>متوسط الحالات / جهاز</th><th>أيام مبلّغ عنها</th></tr></thead>
+              <tbody id="kFacBody"><tr><td colspan="7">لا توجد بيانات.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="charts-grid" style="margin-top:16px;">
+            <div class="card"><strong>حسب القطاع</strong><table><thead><tr><th>القطاع</th><th>الحالات</th><th>الأجهزة</th><th>المتوسط</th></tr></thead><tbody id="kSectorBody"><tr><td colspan="4">لا توجد بيانات.</td></tr></tbody></table></div>
+            <div class="card"><strong>حسب المحافظة</strong><table><thead><tr><th>المحافظة</th><th>الحالات</th><th>الأجهزة</th><th>المتوسط</th></tr></thead><tbody id="kGovBody"><tr><td colspan="4">لا توجد بيانات.</td></tr></tbody></table></div>
+          </div>
+          <div id="kMsg" class="msg"></div>
+        </div>
+
+        <div id="util-export" class="hidden">
+          <h3 style="margin:0 0 6px;">إصدار شيت إكسل</h3>
+          <small style="color:var(--muted);">صف واحد لكل جهاز في كل يوم مبلّغ عنه.</small>
+          <div class="grid-form">
+            <div class="combo-box">
+              <label>من تاريخ</label>
+              <input id="eFrom" type="date" />
+            </div>
+            <div class="combo-box">
+              <label>إلى تاريخ</label>
+              <input id="eTo" type="date" />
+            </div>
+            <div class="combo-box">
+              <label>المحافظة</label>
+              <select id="eGov"><option value="">كل المحافظات</option></select>
+            </div>
+            <div class="combo-box">
+              <label>القطاع</label>
+              <select id="eSector"><option value="">كل القطاعات</option></select>
+            </div>
+          </div>
+          <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="primary" onclick="exportUtilizationSheet()">تنزيل الشيت</button>
+          </div>
+          <div id="eMsg" class="msg"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-logs" class="hidden">
+      <div class="card">
+        <div class="topbar">
+          <h3 style="margin:0;">سجل آخر التحديثات</h3>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="secondary" onclick="setLogQuickDate('today')">اليوم</button>
+            <button class="secondary" onclick="setLogQuickDate('7d')">آخر 7 أيام</button>
+            <button class="secondary" onclick="setLogQuickDate('all')">الكل</button>
+          </div>
+        </div>
+        <div class="filters">
+          <input id="logFrom" type="date" onchange="renderLogs()" />
+          <input id="logTo" type="date" onchange="renderLogs()" />
+          <select id="logGov" onchange="renderLogs()"><option value="">كل المحافظات</option></select>
+          <select id="logType" onchange="renderLogs()">
+            <option value="">كل الحركات</option>
+            <option value="install">تركيب</option>
+            <option value="update">تحديث</option>
+            <option value="scrap">تكهين</option>
+            <option value="transfer">نقل</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>التاريخ</th><th>نوع الحركة</th><th>إلى محافظة / منشأة</th>
+                <th>من محافظة / منشأة</th><th>الجهاز / الماركة</th><th>الحالة</th><th>ملاحظات</th><th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="logsBody"><tr><td colspan="8">في انتظار البيانات...</td></tr></tbody>
+          </table>
+        </div>
+        <div id="logsMsg" class="msg"></div>
+      </div>
+    </section>
+
+    <section id="tab-registrations" class="hidden">
+      <div class="card">
+        <div class="topbar">
+          <h3 style="margin:0;">كل التسجيلات</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="secondary" onclick="setRegQuickDate('today')">اليوم</button>
+            <button class="secondary" onclick="setRegQuickDate('7d')">آخر 7 أيام</button>
+            <button class="secondary" onclick="setRegQuickDate('month')">هذا الشهر</button>
+            <button class="secondary" onclick="setRegQuickDate('all')">الكل</button>
+          </div>
+        </div>
+        <div class="filters">
+          <input id="rFrom" type="date" onchange="renderRegistrations()" />
+          <input id="rTo" type="date" onchange="renderRegistrations()" />
+          <select id="rGov" onchange="renderRegistrations()"><option value="">كل المحافظات</option></select>
+          <select id="rSector" onchange="renderRegistrations()"><option value="">كل القطاعات</option></select>
+          <select id="rKind" onchange="renderRegistrations()">
+            <option value="">كل الأنواع</option>
+            <option value="contract">عقود الصيانة</option>
+            <option value="fault">الأعطال</option>
+            <option value="decom">التكهين</option>
+            <option value="util">معدلات التردد</option>
+          </select>
+          <button class="primary" onclick="exportRegistrations()">تصدير CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>النوع</th><th>التاريخ</th><th>تاريخ التسجيل</th><th>المستخدم</th><th>المحافظة</th><th>القطاع</th><th>المنشأة</th><th>التفاصيل</th></tr>
+            </thead>
+            <tbody id="regBody"><tr><td colspan="8">في انتظار البيانات...</td></tr></tbody>
+          </table>
+        </div>
+        <div id="regMsg" class="msg"></div>
+      </div>
+    </section>
+
+
+    <section id="tab-dashboard" class="hidden">
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">عدد الأجهزة</div><div id="kpiTotal" class="val">0</div></div>
+        <div class="kpi"><div class="lbl">عدد المنشآت</div><div id="kpiFacilities" class="val">0</div></div>
+        <div class="kpi"><div class="lbl">جديد</div><div id="kpiNew" class="val">0</div></div>
+        <div class="kpi"><div class="lbl">حديث نسبياً</div><div id="kpiMid" class="val">0</div></div>
+        <div class="kpi"><div class="lbl">قديم</div><div id="kpiOld" class="val">0</div></div>
+        <div class="kpi"><div class="lbl">معطل</div><div id="kpiDown" class="val">0</div></div>
+        <div class="kpi"><div class="lbl">تحت التكهين</div><div id="kpiScrap" class="val">0</div></div>
+        <div class="kpi"><div class="lbl">نسبة التكهين</div><div id="kpiScrapPct" class="val">0%</div></div>
+        <div class="kpi"><div class="lbl">متوسط العمر</div><div id="kpiAvgAge" class="val">0 سنة</div></div>
+      </div>
+      <div class="card">
+        <div class="topbar">
+          <h3 style="margin:0;">المنشآت داخل الاختيار (مرتبة من الأكبر للأصغر)</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="primary" onclick="exportFacilitiesSheet()">تصدير شيت المنشآت</button>
+            <button class="secondary" onclick="exportDevicesExcel()">تصدير تفصيلي (الأجهزة)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>المنشأة</th><th>المحافظة</th><th>الأجهزة</th>
+                <th>جديد</th><th>حديث نسبياً</th><th>قديم</th>
+                <th>معطل</th><th>تحت التكهين</th>
+              </tr>
+            </thead>
+            <tbody id="sheetBody"><tr><td colspan="8">في انتظار البيانات...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="charts-grid">
+        <div class="card"><canvas id="govChart"></canvas></div>
+        <div class="card"><canvas id="typeChart"></canvas></div>
+        <div class="card"><canvas id="statusChart"></canvas></div>
+        <div class="card"><canvas id="ageChart"></canvas></div>
+        <div class="card"><canvas id="contractChart"></canvas></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  /* ============ ثوابت ============ */
+  const GOVS = ["القاهرة","الجيزة","الإسكندرية","الدقهلية","الشرقية","الغربية","المنوفية","البحيرة","القليوبية","كفر الشيخ","دمياط","بورسعيد","الإسماعيلية","السويس","الفيوم","بني سويف","المنيا","أسيوط","سوهاج","قنا","الأقصر","أسوان","البحر الأحمر","الوادي الجديد","مطروح","شمال سيناء","جنوب سيناء"];
+  const CONTRACT_OPTIONS = ["ضمان", "يوجد", "لا يوجد"];
+  const WARRANTY_OPTIONS = ["ضمان", "يوجد", "لا يوجد"];
+  const CONTRACT_STATUS_OPTIONS = ["يوجد", "لا يوجد", "في الضمان"];
+  const STATUS_CLASS_OPTIONS = ["تشغيل قائم / غير محدد السنة", "جديد (2025-2026)", "حديث نسبياً (2024)", "قديم (قبل 2015)"];
+  const DECOM_DECISIONS = ["تحت التكهين", "تم التكهين"];
+  const KEY_URL = "xray_sb_url";
+  const KEY_ANON = "xray_sb_key";
+  const UPDATE_PAGE = 300;
+
+  /* ============ حالة ============ */
+  let sb = null, currentCfg = "";
+  let devices = [], movements = [], contracts = [], faults = [], utilReports = [], profiles = [];
+  let utilMonthRows = [];
+  let govChart = null, typeChart = null, statusChart = null, ageChart = null, contractChart = null;
+  let renderSeq = 0;
+  let updateLimit = UPDATE_PAGE;
+  let selectedUpdateId = null;
+  let selectedUtilFacility = "";
+  let currentTab = "addDevice";
+  const pickerCache = {};
+
+  /* ============ مساعدات ============ */
+  function clean(v){ return String(v || "").replace(/^[^=]*=/, "").trim(); }
+  function norm(v){ return String(v || "").trim().toLowerCase().replace(/\s+/g, " "); }
+  function esc(v){ return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function setMsg(id, t, err){ const e = document.getElementById(id); if (!e) return; e.textContent = t; e.className = "msg " + (err ? "err" : "ok"); }
+  function toggleConfig(){ document.getElementById("configCard").classList.toggle("hidden"); }
+  function todayStr(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function monthStartStr(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01"; }
+  function daysAgoStr(n){ const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function dateOnly(v){ return String(v || "").slice(0, 10); }
+  function uniqSorted(list){ return Array.from(new Set(list.map(function(v){ return String(v == null ? "" : v).trim(); }).filter(function(v){ return v && v !== "غير محدد"; }))).sort(function(a, b){ return a.localeCompare(b, "ar"); }); }
+  function fmtNum(n){ const x = Number(n); return isFinite(x) ? x.toLocaleString("en-US") : "0"; }
+
+  function getAgeBucket(y){
+    const yr = Number(y);
+    if (!yr) return "غير محدد";
+    if (yr >= 2025) return "جديد";
+    if (yr >= 2015) return "حديث نسبياً";
+    return "قديم";
+  }
+
+  function isScrapDevice(r){
+    const os = String(r.operational_status || "");
+    if (os === "تحت التكهين" || os === "تم التكهين") return true;
+    const sc = String(r.status_class || "");
+    return sc.indexOf("تكهين") !== -1 || sc.indexOf("مكهّن") !== -1;
+  }
+
+  function isDownDevice(r){
+    if (String(r.operational_status || "") === "معطل") return true;
+    return String(r.status_class || "").indexOf("معطل") !== -1 && !isScrapDevice(r);
+  }
+
+  function deviceLabel(d){
+    if (!d) return "—";
+    return (d.facility || "—") + " | " + (d.device_type || "—") + " | " + (d.brand || "—") + " | #" + d.id;
+  }
+
+  function deviceById(id){
+    const n = Number(id);
+    for (let i = 0; i < devices.length; i++) if (Number(devices[i].id) === n) return devices[i];
+    return null;
+  }
+
+  /* ============ اتصال Supabase ============ */
+  function initSb(url, key){
+    const sig = url + "::" + key;
+    if (!sb || currentCfg !== sig) {
+      sb = window.supabase.createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+      currentCfg = sig;
+    }
+    document.getElementById("connStatus").textContent = "متصل بـ Supabase";
+  }
+
+  async function saveConfig(){
+    const url = clean(document.getElementById("sbUrl").value);
+    const key = clean(document.getElementById("sbKey").value);
+    if (!url.startsWith("https://") || !key) return setMsg("connMsg", "أدخل URL وKey صحيحين.", true);
+    try { localStorage.setItem(KEY_URL, url); localStorage.setItem(KEY_ANON, key); } catch (e) {}
+    initSb(url, key);
+    await refreshAll();
+  }
+
+  function clearConfig(){
+    try { localStorage.removeItem(KEY_URL); localStorage.removeItem(KEY_ANON); } catch (e) {}
+    document.getElementById("sbUrl").value = "";
+    document.getElementById("sbKey").value = "";
+    sb = null; currentCfg = "";
+    devices = []; movements = []; contracts = []; faults = []; utilReports = []; profiles = [];
+    document.getElementById("connStatus").textContent = "غير متصل بـ Supabase";
+    setMsg("connMsg", "تم مسح بيانات الاتصال.");
+  }
+
+  async function fetchAllDevices(){
+    const pageSize = 1000;
+    let from = 0, all = [];
+    while (true) {
+      const { data, error } = await sb.from("devices").select("*").order("id", { ascending: true }).range(from, from + pageSize - 1);
+      if (error) return { data: null, error: error };
+      const chunk = data || [];
+      all = all.concat(chunk);
+      if (chunk.length < pageSize) break;
+      from += pageSize;
+      if (from > 200000) break;
+    }
+    return { data: all, error: null };
+  }
+
+  async function fetchUtilMonth(){
+    const { data, error } = await sb.from("utilization_reports").select("*").gte("report_date", monthStartStr()).order("report_date", { ascending: false }).limit(5000);
+    if (error) return { data: null, error: error };
+    return { data: data || [], error: null };
+  }
+
+  /* ============ تحميل البيانات ============ */
+  async function refreshAll(){
+    if (!sb) return setMsg("connMsg", "اتصل بـ Supabase أولاً.", true);
+    setMsg("connMsg", "جاري تحديث كل البيانات...");
+
+    const devRes = await fetchAllDevices();
+    if (devRes.error) return setMsg("connMsg", "خطأ في devices: " + devRes.error.message, true);
+    devices = devRes.data || [];
+
+    const results = await Promise.all([
+      sb.from("device_movements").select("*").order("id", { ascending: false }).limit(500),
+      sb.from("maintenance_contracts").select("*").order("id", { ascending: false }).limit(1000),
+      sb.from("device_faults").select("*").order("id", { ascending: false }).limit(1000),
+      fetchUtilMonth(),
+      sb.from("user_profiles").select("*").limit(2000)
+    ]);
+
+    const errs = [];
+    const movRes = results[0], conRes = results[1], fltRes = results[2], utlRes = results[3], proRes = results[4];
+    if (movRes.error) errs.push("device_movements: " + movRes.error.message); else movements = movRes.data || [];
+    if (conRes.error) errs.push("maintenance_contracts: " + conRes.error.message); else contracts = conRes.data || [];
+    if (fltRes.error) errs.push("device_faults: " + fltRes.error.message); else faults = fltRes.data || [];
+    if (utlRes.error) errs.push("utilization_reports: " + utlRes.error.message); else utilMonthRows = utlRes.data || [];
+    if (proRes.error) errs.push("user_profiles: " + proRes.error.message); else profiles = proRes.data || [];
+
+    syncFilterOptions();
+    syncNewDeviceCombos();
+    syncUtilFacilityOptions();
+    fillDevicePicker("c", false);
+    fillDevicePicker("f", false);
+    fillDevicePicker("d", false);
+
+    if (errs.length) {
+      setMsg("connMsg", "تم تحديث الأجهزة (" + devices.length + " جهاز)، لكن فيه جداول ما اتحمّلتش: " + errs.join(" — "), true);
+    } else {
+      setMsg("connMsg", "تم تحديث البيانات بنجاح (" + devices.length + " جهاز).");
+    }
+    renderCurrentTab();
+  }
+
+  function syncFilterOptions(){
+    const govSel = document.getElementById("filterGov");
+    const curGov = govSel.value;
+    const sectors = uniqSorted(devices.map(function(d){ return d.sector; }));
+    const types = uniqSorted(devices.map(function(d){ return d.device_type; }));
+
+    fillSelect("filterSector", sectors, "كل القطاعات", true);
+    fillSelect("filterType", types, "كل الأنواع", true);
+    fillSelect("logGov", GOVS, "كل المحافظات", true);
+    fillSelect("kGov", GOVS, "كل المحافظات", true);
+    fillSelect("eGov", GOVS, "كل المحافظات", true);
+    fillSelect("rGov", GOVS, "كل المحافظات", true);
+    fillSelect("kSector", sectors, "كل القطاعات", true);
+    fillSelect("eSector", sectors, "كل القطاعات", true);
+    fillSelect("rSector", sectors, "كل القطاعات", true);
+    fillSelect("uGov", GOVS, "اختر المحافظة...", true);
+
+    govSel.value = curGov;
+    const role = document.getElementById("roleMode").value;
+    if (role === "gov" && !govSel.value) govSel.value = GOVS[0];
+  }
+
+  function fillSelect(selectId, values, placeholder, allowEmpty){
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = "";
+    if (allowEmpty) sel.add(new Option(placeholder, ""));
+    values.forEach(function(v){ sel.add(new Option(v, v)); });
+    if (prev && (values.indexOf(prev) !== -1 || (allowEmpty && prev === ""))) sel.value = prev;
+    else sel.value = allowEmpty ? "" : (values[0] || "");
+  }
+
+  /* ============ التابات ============ */
+  function switchTab(tab, btn){
+    currentTab = tab;
+    ["addDevice","updateDevice","contracts","faults","decommission","utilization","logs","registrations","dashboard"].forEach(function(t){
+      const el = document.getElementById("tab-" + t);
+      if (el) el.classList.toggle("hidden", t !== tab);
+    });
+    document.querySelectorAll(".nav-btn[data-tab]").forEach(function(b){ b.classList.toggle("active", b === btn); });
+    if (tab === "dashboard") renderDashboard();
+    if (tab === "logs") renderLogs();
+    if (tab === "registrations") renderRegistrations();
+    if (tab === "updateDevice") renderUpdateTable(true);
+    if (tab === "utilization") { syncUtilFacilityOptions(); }
+    if (tab === "contracts") renderContracts();
+    if (tab === "faults") renderFaults();
+    if (tab === "decommission") renderDecomList();
+  }
+
+  function renderCurrentTab(){
+    if (currentTab === "dashboard") renderDashboard();
+    else if (currentTab === "logs") renderLogs();
+    else if (currentTab === "registrations") renderRegistrations();
+    else if (currentTab === "updateDevice") renderUpdateTable(true);
+    else if (currentTab === "contracts") renderContracts();
+    else if (currentTab === "faults") renderFaults();
+    else if (currentTab === "decommission") renderDecomList();
+    else if (currentTab === "utilization") { syncUtilFacilityOptions(); }
+    else if (currentTab === "addDevice") { syncNewDeviceCombos(); }
+  }
+
+  function applyRoleMode(){
+    const isGov = document.getElementById("roleMode").value === "gov";
+    const fGov = document.getElementById("filterGov");
+    if (isGov && !fGov.value) fGov.value = GOVS[0];
+    fGov.disabled = isGov;
+    document.querySelectorAll(".mgr-only").forEach(function(b){ b.classList.toggle("hidden", isGov); });
+    const note = document.getElementById("roleNote");
+    if (isGov) {
+      note.classList.remove("hidden");
+      note.textContent = "أنت في عرض محافظة واحدة. تاب «متابعة التسجيلات» للمدير والمشرفين بس، فهي مخفية هنا.";
+      if (currentTab === "registrations") {
+        switchTab("addDevice", document.querySelector('.nav-btn[data-tab="addDevice"]'));
+      }
+    } else {
+      note.classList.add("hidden");
+    }
+    onGlobalFilterChange();
+  }
+
+  function onGlobalFilterChange(){
+    renderDashboard();
+    renderUpdateTable(true);
+  }
+
+  /* ============ القوائم المنسدلة ============ */
+  function populateStaticLists(){
+    fillSelect("filterGov", GOVS, "كل المحافظات", true);
+    fillSelect("logGov", GOVS, "كل المحافظات", true);
+    fillSelect("uGov", GOVS, "اختر المحافظة...", true);
+    fillSelect("kGov", GOVS, "كل المحافظات", true);
+    fillSelect("eGov", GOVS, "كل المحافظات", true);
+    fillSelect("rGov", GOVS, "كل المحافظات", true);
+    fillSelect("nGov", GOVS, "اختر المحافظة...", false);
+
+    const nowY = new Date().getFullYear();
+    const years = [];
+    for (let y = nowY; y >= 1980; y--) years.push(String(y));
+    fillSelect("nYear", years, "", false);
+    document.getElementById("nYear").value = String(nowY);
+
+    const origYears = [];
+    for (let y = nowY; y >= 1970; y--) origYears.push(String(y));
+    fillSelect("nOrigYear", origYears, "سنة", true);
+    const months = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+    const mSel = document.getElementById("nOrigMonth");
+    months.forEach(function(m, i){ mSel.add(new Option(m, String(i + 1))); });
+    const dSel = document.getElementById("nOrigDay");
+    for (let d = 1; d <= 31; d++) dSel.add(new Option(String(d), String(d)));
+
+    document.getElementById("uDate").value = todayStr();
+    document.getElementById("fFaultDate").value = todayStr();
+    document.getElementById("dDate").value = todayStr();
+    document.getElementById("kFrom").value = monthStartStr();
+    document.getElementById("kTo").value = todayStr();
+    document.getElementById("eFrom").value = monthStartStr();
+    document.getElementById("eTo").value = todayStr();
+
+    fillSelect("nStatus", STATUS_CLASS_OPTIONS, "", false);
+    fillSelect("nContract", CONTRACT_OPTIONS, "اختر...", false);
+    fillSelect("nWarranty", WARRANTY_OPTIONS, "اختر...", false);
+  }
+
+  function syncStatusFromYear(){
+    const yr = Number(document.getElementById("nYear").value);
+    const st = document.getElementById("nStatus");
+    if (yr >= 2025) st.value = STATUS_CLASS_OPTIONS[1];
+    else if (yr === 2024) st.value = STATUS_CLASS_OPTIONS[2];
+    else if (yr > 0 && yr < 2015) st.value = STATUS_CLASS_OPTIONS[3];
+    else st.value = STATUS_CLASS_OPTIONS[0];
+  }
+
+  /* ---- combo helpers (بحفظها من النسخة القديمة، مستخدمة في تاب التحديث) ---- */
+  function fillComboSelect(selectId, customId, values, placeholder, allowEmpty, fixedOptions){
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customId);
+    const prevVal = sel.value;
+    const base = fixedOptions ? fixedOptions.slice() : uniqSorted(values);
+    const unique = Array.from(new Set(base));
+
+    sel.innerHTML = "";
+    if (allowEmpty) sel.add(new Option(placeholder, ""));
+    unique.forEach(function(v){ sel.add(new Option(v, v)); });
+    sel.add(new Option("+ قيمة غير موجودة في القائمة...", "custom"));
+
+    if (prevVal && (prevVal === "custom" || unique.indexOf(prevVal) !== -1)) sel.value = prevVal;
+    else if (!allowEmpty && unique.length) sel.value = unique[0];
+    else sel.value = "";
+
+    toggleComboCustom(selectId, customId);
+    if (inp && sel.value !== "custom") inp.value = "";
+  }
+
+  function toggleComboCustom(selectId, customId){
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customId);
+    if (!sel || !inp) return;
+    const isCustom = sel.value === "custom";
+    inp.classList.toggle("hidden", !isCustom);
+    if (isCustom) inp.focus();
+  }
+
+  function getComboValue(selectId, customId){
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customId);
+    if (sel.value === "custom") return (inp.value || "").trim();
+    return (sel.value || "").trim();
+  }
+
+  function syncNewDeviceCombos(){
+    const gov = document.getElementById("nGov").value;
+    const pool = gov ? devices.filter(function(d){ return d.governorate === gov; }) : devices;
+    const curFac = document.getElementById("nFacility").value;
+    fillSelect("nFacility", uniqSorted(pool.map(function(d){ return d.facility; })), "اختر المنشأة...", true);
+    document.getElementById("nFacility").value = curFac;
+    fillSelect("nSector", uniqSorted(devices.map(function(d){ return d.sector; })), "اختر القطاع...", true);
+    fillSelect("nFacilityType", uniqSorted(devices.map(function(d){ return d.facility_type; })), "اختر نوع المنشأة...", true);
+    fillSelect("nType", uniqSorted(devices.map(function(d){ return d.device_type; })), "اختر نوع الجهاز...", true);
+    fillSelect("nBrand", uniqSorted(devices.map(function(d){ return d.brand; })), "اختر الماركة...", true);
+    const extras = uniqSorted(devices.map(function(d){ return d.maintenance_contract; })).filter(function(v){ return CONTRACT_OPTIONS.indexOf(v) === -1 && v !== "غير محدد"; });
+    fillSelect("nContract", CONTRACT_OPTIONS.concat(extras), "اختر...", false);
+    const wExtras = uniqSorted(devices.map(function(d){ return d.warranty; })).filter(function(v){ return WARRANTY_OPTIONS.indexOf(v) === -1 && v !== "غير محدد"; });
+    fillSelect("nWarranty", WARRANTY_OPTIONS.concat(wExtras), "اختر...", false);
+  }
+
+  /* ============ الفلاتر واللوحة ============ */
+  function filteredDevices(){
+    const gov = document.getElementById("filterGov").value;
+    const sector = document.getElementById("filterSector").value;
+    const type = document.getElementById("filterType").value;
+    const fac = norm(document.getElementById("filterFacility").value);
+    return devices.filter(function(d){
+      return (!gov || d.governorate === gov)
+        && (!sector || d.sector === sector)
+        && (!type || d.device_type === type)
+        && (!fac || norm(d.facility).indexOf(fac) !== -1);
+    });
+  }
+
+  function renderLocalKpis(rows){
+    const total = rows.length;
+    const facilities = new Set(rows.map(function(r){ return r.facility; }).filter(Boolean)).size;
+    const isNew = rows.filter(function(r){ return Number(r.operating_year) >= 2025; }).length;
+    const isMid = rows.filter(function(r){ const y = Number(r.operating_year); return y >= 2015 && y <= 2024; }).length;
+    const isOld = rows.filter(function(r){ const y = Number(r.operating_year); return y > 0 && y < 2015; }).length;
+    const down = rows.filter(isDownDevice).length;
+    const scrap = rows.filter(isScrapDevice).length;
+    const nowY = new Date().getFullYear();
+    const years = rows.map(function(r){ return Number(r.operating_year); }).filter(function(y){ return y > 1970 && y <= nowY; });
+    const avgAge = years.length ? (years.reduce(function(a, b){ return a + (nowY - b); }, 0) / years.length).toFixed(1) : "0";
+
+    document.getElementById("kpiTotal").textContent = fmtNum(total);
+    document.getElementById("kpiFacilities").textContent = fmtNum(facilities);
+    document.getElementById("kpiNew").textContent = fmtNum(isNew);
+    document.getElementById("kpiMid").textContent = fmtNum(isMid);
+    document.getElementById("kpiOld").textContent = fmtNum(isOld);
+    document.getElementById("kpiDown").textContent = fmtNum(down);
+    document.getElementById("kpiScrap").textContent = fmtNum(scrap);
+    document.getElementById("kpiScrapPct").textContent = total ? ((scrap / total) * 100).toFixed(1) + "%" : "0%";
+    document.getElementById("kpiAvgAge").textContent = avgAge + " سنة";
+  }
+
+  function renderDashboard(){
+    const seq = ++renderSeq;
+    const rows = filteredDevices();
+    renderLocalKpis(rows);
+    if (seq !== renderSeq) return;
+
+    const map = new Map();
+    rows.forEach(function(r){
+      const f = r.facility || "بدون منشأة";
+      const key = (r.governorate || "") + "||" + f;
+      if (!map.has(key)) map.set(key, { facility: f, governorate: r.governorate || "-", total: 0, newY: 0, midY: 0, oldY: 0, down: 0, scrap: 0 });
+      const item = map.get(key);
+      const yr = Number(r.operating_year);
+      item.total++;
+      if (yr >= 2025) item.newY++;
+      else if (yr >= 2015) item.midY++;
+      else if (yr > 0) item.oldY++;
+      if (isDownDevice(r)) item.down++;
+      if (isScrapDevice(r)) item.scrap++;
+    });
+
+    const list = Array.from(map.values()).sort(function(a, b){ return b.total - a.total; });
+    document.getElementById("sheetBody").innerHTML = list.length
+      ? list.map(function(x){
+          return "<tr><td>" + esc(x.facility) + "</td><td>" + esc(x.governorate) + "</td><td>" + x.total + "</td><td>" + x.newY + "</td><td>" + x.midY + "</td><td>" + x.oldY + "</td><td>" + x.down + "</td><td>" + x.scrap + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="8">لا توجد بيانات مطابقة.</td></tr>';
+
+    if (!document.getElementById("tab-dashboard").classList.contains("hidden")) renderCharts(rows);
+  }
+
+  function renderCharts(rows){
+    const byGov = {}, byType = {};
+    const byStatus = { "شغال": 0, "معطل": 0, "تحت التكهين": 0, "تم التكهين": 0 };
+    const byAge = { "جديد": 0, "حديث نسبياً": 0, "قديم": 0 };
+    const byContract = { "ضمان": 0, "يوجد": 0, "لا يوجد": 0, "غير محدد": 0 };
+
+    rows.forEach(function(r){
+      const g = r.governorate || "بدون محافظة";
+      const t = r.device_type || "بدون نوع";
+      byGov[g] = (byGov[g] || 0) + 1;
+      byType[t] = (byType[t] || 0) + 1;
+
+      const os = String(r.operational_status || "");
+      if (os === "تم التكهين") byStatus["تم التكهين"]++;
+      else if (os === "تحت التكهين" || isScrapDevice(r)) byStatus["تحت التكهين"]++;
+      else if (isDownDevice(r)) byStatus["معطل"]++;
+      else byStatus["شغال"]++;
+
+      const yr = Number(r.operating_year);
+      if (yr >= 2025) byAge["جديد"]++;
+      else if (yr >= 2015) byAge["حديث نسبياً"]++;
+      else if (yr > 0) byAge["قديم"]++;
+
+      const mc = String(r.maintenance_contract || "").trim();
+      if (mc.indexOf("ضمان") !== -1) byContract["ضمان"]++;
+      else if (mc.indexOf("لا يوجد") !== -1 || mc.indexOf("بدون") !== -1 || mc === "-") byContract["لا يوجد"]++;
+      else if (mc.indexOf("يوجد") !== -1 || mc.indexOf("عقد") !== -1) byContract["يوجد"]++;
+      else byContract["غير محدد"]++;
+    });
+
+    const topGovs = Object.entries(byGov).sort(function(a, b){ return b[1] - a[1]; }).slice(0, 10);
+    const types = Object.entries(byType).sort(function(a, b){ return b[1] - a[1]; });
+
+    if (govChart) { govChart.destroy(); govChart = null; }
+    govChart = new Chart(document.getElementById("govChart"), {
+      type: "bar",
+      data: { labels: topGovs.map(function(x){ return x[0]; }), datasets: [{ label: "عدد الأجهزة", data: topGovs.map(function(x){ return x[1]; }), backgroundColor: "#0f766e" }] },
+      options: { responsive: true, plugins: { title: { display: true, text: "أعلى المحافظات بعدد الأجهزة" } } }
+    });
+
+    if (typeChart) { typeChart.destroy(); typeChart = null; }
+    typeChart = new Chart(document.getElementById("typeChart"), {
+      type: "doughnut",
+      data: { labels: types.map(function(x){ return x[0]; }), datasets: [{ data: types.map(function(x){ return x[1]; }) }] },
+      options: { responsive: true, plugins: { title: { display: true, text: "توزيع الأجهزة حسب النوع" } } }
+    });
+
+    if (statusChart) { statusChart.destroy(); statusChart = null; }
+    statusChart = new Chart(document.getElementById("statusChart"), {
+      type: "doughnut",
+      data: { labels: Object.keys(byStatus), datasets: [{ data: Object.values(byStatus), backgroundColor: ["#16a34a", "#f59e0b", "#dc2626", "#7c2d12"] }] },
+      options: { responsive: true, plugins: { title: { display: true, text: "حالة الأجهزة والأعطال" } } }
+    });
+
+    if (ageChart) { ageChart.destroy(); ageChart = null; }
+    ageChart = new Chart(document.getElementById("ageChart"), {
+      type: "bar",
+      data: { labels: Object.keys(byAge), datasets: [{ label: "عدد الأجهزة", data: Object.values(byAge), backgroundColor: ["#0ea5e9", "#6366f1", "#64748b"] }] },
+      options: { responsive: true, plugins: { title: { display: true, text: "تصنيف الأجهزة حسب سنة التشغيل" } } }
+    });
+
+    if (contractChart) { contractChart.destroy(); contractChart = null; }
+    contractChart = new Chart(document.getElementById("contractChart"), {
+      type: "pie",
+      data: { labels: Object.keys(byContract), datasets: [{ data: Object.values(byContract), backgroundColor: ["#0284c7", "#16a34a", "#dc2626", "#94a3b8"] }] },
+      options: { responsive: true, plugins: { title: { display: true, text: "عقود الصيانة والضمان" } } }
+    });
+  }
+
+  /* ============ تنزيل CSV ============ */
+  function downloadCsv(filename, headers, rows){
+    const escCell = function(v){ return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; };
+    const lines = [headers.map(escCell).join(",")].concat(rows.map(function(r){ return r.map(escCell).join(","); }));
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function exportFacilitiesSheet(){
+    const rows = filteredDevices();
+    if (!rows.length) return alert("لا توجد بيانات للتصدير.");
+    const map = new Map();
+    rows.forEach(function(r){
+      const f = r.facility || "بدون منشأة";
+      const key = (r.governorate || "") + "||" + f;
+      if (!map.has(key)) map.set(key, { facility: f, governorate: r.governorate || "-", total: 0, newY: 0, midY: 0, oldY: 0, down: 0, scrap: 0 });
+      const item = map.get(key);
+      const yr = Number(r.operating_year);
+      item.total++;
+      if (yr >= 2025) item.newY++;
+      else if (yr >= 2015) item.midY++;
+      else if (yr > 0) item.oldY++;
+      if (isDownDevice(r)) item.down++;
+      if (isScrapDevice(r)) item.scrap++;
+    });
+    const list = Array.from(map.values()).sort(function(a, b){ return b.total - a.total; });
+    const gov = document.getElementById("filterGov").value || "كل_المحافظات";
+    downloadCsv("شيت_المنشآت_" + gov + "_" + todayStr() + ".csv",
+      ["المنشأة", "المحافظة", "عدد الأجهزة", "جديد", "حديث نسبياً", "قديم", "معطل", "تحت التكهين"],
+      list.map(function(x){ return [x.facility, x.governorate, x.total, x.newY, x.midY, x.oldY, x.down, x.scrap]; }));
+  }
+
+  function exportDevicesExcel(){
+    const rows = filteredDevices();
+    if (!rows.length) return alert("لا توجد أجهزة للتصدير.");
+    const gov = document.getElementById("filterGov").value || "كل_المحافظات";
+    downloadCsv("تفاصيل_الأجهزة_" + gov + "_" + todayStr() + ".csv",
+      ["المحافظة", "المنشأة", "القطاع", "نوع الجهاز", "الماركة", "سنة التشغيل", "تصنيف العمر", "الحالة التشغيلية", "عقد الصيانة", "الضمان"],
+      rows.map(function(r){
+        return [r.governorate || "", r.facility || "", r.sector || "", r.device_type || "", r.brand || "",
+          r.operating_year || "", getAgeBucket(r.operating_year), r.operational_status || "شغال",
+          r.maintenance_contract || "", r.warranty || ""];
+      }));
+  }
+
+  /* ============ 1. إضافة جهاز جديد ============ */
+  function readOrigDate(){
+    const y = document.getElementById("nOrigYear").value;
+    const m = document.getElementById("nOrigMonth").value || "1";
+    const d = document.getElementById("nOrigDay").value || "1";
+    if (!y) return null;
+    return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
+
+  async function submitNewDevice(e){
+    e.preventDefault();
+    if (!sb) return setMsg("newDevMsg", "اتصل بـ Supabase أولاً.", true);
+
+    const gov = document.getElementById("nGov").value;
+    const facility = document.getElementById("nFacility").value;
+    const deviceType = document.getElementById("nType").value;
+    if (!gov || !facility || !deviceType) {
+      return setMsg("newDevMsg", "اختر المحافظة والمنشأة ونوع الجهاز.", true);
+    }
+
+    const payload = {
+      governorate: gov,
+      facility: facility,
+      sector: document.getElementById("nSector").value || null,
+      facility_type: document.getElementById("nFacilityType").value || null,
+      device_type: deviceType,
+      brand: document.getElementById("nBrand").value || null,
+      operating_year: document.getElementById("nYear").value ? Number(document.getElementById("nYear").value) : null,
+      original_operating_date: readOrigDate(),
+      maintenance_contract: document.getElementById("nContract").value || null,
+      warranty: document.getElementById("nWarranty").value || null,
+      status_class: document.getElementById("nStatus").value || null
+    };
+
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = "جاري الحفظ..."; }
+    const res = await sb.from("devices").insert([payload]).select("id");
+    if (btn) { btn.disabled = false; btn.textContent = "حفظ الجهاز في Supabase وتحديث الأرقام"; }
+
+    if (res.error) return setMsg("newDevMsg", "فشل إضافة الجهاز: " + res.error.message, true);
+
+    const newId = res.data && res.data[0] ? res.data[0].id : null;
+    document.getElementById("newDeviceForm").reset();
+    document.getElementById("nYear").value = String(new Date().getFullYear());
+    syncStatusFromYear();
+    syncNewDeviceCombos();
+    setMsg("newDevMsg", "تمت إضافة الجهاز بنجاح" + (newId ? " (رقم " + newId + ")" : "") + ".");
+    await refreshAll();
+  }
+
+  /* ============ 2. تحديث جهاز ============ */
+  function renderUpdateTable(reset){
+    if (reset) updateLimit = UPDATE_PAGE;
+    const q = norm(document.getElementById("updSearch").value);
+    const rows = filteredDevices().filter(function(d){
+      if (!q) return true;
+      return norm(d.facility).indexOf(q) !== -1 || norm(d.sector).indexOf(q) !== -1
+        || norm(d.facility_type).indexOf(q) !== -1 || norm(d.device_type).indexOf(q) !== -1
+        || norm(d.brand).indexOf(q) !== -1 || String(d.id) === q;
+    });
+
+    document.getElementById("updCount").textContent = "معروض " + Math.min(updateLimit, rows.length).toLocaleString() + " من " + rows.length.toLocaleString();
+
+    const body = document.getElementById("updBody");
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6">لا توجد أجهزة مطابقة.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.slice(0, updateLimit).map(function(d){
+      const on = Number(d.id) === Number(selectedUpdateId) ? " on" : "";
+      return '<tr class="sel-row' + on + '" onclick="openUpdatePanel(' + d.id + ')">'
+        + "<td>" + esc(d.facility || "—") + "</td>"
+        + "<td>" + esc(d.sector || "—") + "</td>"
+        + "<td>" + esc(d.facility_type || "—") + "</td>"
+        + "<td>" + esc(d.device_type || "—") + "</td>"
+        + "<td>" + esc(d.brand || "—") + "</td>"
+        + "<td>" + esc(d.operational_status || "شغال") + "</td></tr>";
+    }).join("");
+  }
+
+  function showMoreUpdateRows(){
+    updateLimit += UPDATE_PAGE;
+    renderUpdateTable(false);
+  }
+
+  function setCombo(selectId, customId, value){
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customId);
+    const v = value == null ? "" : String(value);
+    const has = Array.from(sel.options).some(function(o){ return o.value === v && v !== ""; });
+    if (v && !has) {
+      sel.add(new Option(v, v));
+      sel.value = v;
+      inp.value = "";
+    } else if (v) {
+      sel.value = v;
+      inp.value = "";
+    } else {
+      sel.value = "";
+      inp.value = "";
+    }
+    toggleComboCustom(selectId, customId);
+  }
+
+  function openUpdatePanel(id){
+    const d = deviceById(id);
+    if (!d) return setMsg("updMsg", "الجهاز غير موجود في البيانات المحمّلة. اعمل تحديث للبيانات.", true);
+    selectedUpdateId = d.id;
+
+    document.getElementById("updPanel").classList.remove("hidden");
+    document.getElementById("updPanelTitle").textContent = "تعديل الجهاز #" + d.id + " — " + (d.facility || "") + " / " + (d.device_type || "");
+    setMsg("updMsg", "");
+
+    fillComboSelect("uFacilitySelect", "uFacilityCustom", devices.map(function(x){ return x.facility; }), "اختر المنشأة...", false);
+    setCombo("uFacilitySelect", "uFacilityCustom", d.facility);
+    fillComboSelect("uTypeSelect", "uTypeCustom", devices.map(function(x){ return x.device_type; }), "اختر نوع الجهاز...", false);
+    setCombo("uTypeSelect", "uTypeCustom", d.device_type);
+    fillComboSelect("uBrandSelect", "uBrandCustom", devices.map(function(x){ return x.brand; }), "اختر الماركة...", true);
+    setCombo("uBrandSelect", "uBrandCustom", d.brand);
+
+    renderUpdateTable(false);
+    document.getElementById("updPanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function closeUpdatePanel(){
+    selectedUpdateId = null;
+    document.getElementById("updPanel").classList.add("hidden");
+    setMsg("updMsg", "");
+    renderUpdateTable(false);
+  }
+
+  async function saveDeviceUpdate(){
+    if (!sb) return setMsg("updMsg", "اتصل بـ Supabase أولاً.", true);
+    const d = deviceById(selectedUpdateId);
+    if (!d) return setMsg("updMsg", "اختر جهاز من الجدول الأول.", true);
+
+    const newFacility = getComboValue("uFacilitySelect", "uFacilityCustom");
+    const newType = getComboValue("uTypeSelect", "uTypeCustom");
+    const newBrand = getComboValue("uBrandSelect", "uBrandCustom");
+
+    if (!newFacility || !newType) return setMsg("updMsg", "المنشأة ونوع الجهاز مطلوبين.", true);
+
+    const changes = [];
+    if (norm(newFacility) !== norm(d.facility)) changes.push("المنشأة: «" + (d.facility || "—") + "» ← «" + newFacility + "»");
+    if (norm(newType) !== norm(d.device_type)) changes.push("نوع الجهاز: «" + (d.device_type || "—") + "» ← «" + newType + "»");
+    if (norm(newBrand) !== norm(d.brand)) changes.push("الماركة: «" + (d.brand || "—") + "» ← «" + newBrand + "»");
+
+    if (!changes.length) return setMsg("updMsg", "مفيش أي قيمة اتغيّرت، فمفيش حاجة تتحفظ.", true);
+
+    const movement = {
+      device_id: d.id,
+      movement_type: "update",
+      movement_date: todayStr(),
+      facility: newFacility,
+      governorate: d.governorate,
+      device_type: newType,
+      brand: newBrand || null,
+      operating_year: d.operating_year,
+      status_class: d.status_class,
+      notes: "تحديث — " + changes.join("؛ "),
+      from_facility: d.facility,
+      from_governorate: d.governorate,
+      prev_device_id: d.id,
+      prev_brand: d.brand,
+      prev_facility: d.facility,
+      prev_governorate: d.governorate,
+      prev_device_type: d.device_type,
+      prev_operating_year: d.operating_year,
+      prev_status_class: d.status_class
+    };
+
+    const movRes = await sb.from("device_movements").insert([movement]).select("id");
+    if (movRes.error) return setMsg("updMsg", "فشل تسجيل الحركة، فما اتحفظش أي تعديل: " + movRes.error.message, true);
+    const movId = movRes.data && movRes.data[0] ? movRes.data[0].id : null;
+
+    const updRes = await sb.from("devices").update({
+      facility: newFacility,
+      device_type: newType,
+      brand: newBrand || null
+    }).eq("id", d.id);
+
+    if (updRes.error) {
+      if (movId) await sb.from("device_movements").delete().eq("id", movId);
+      return setMsg("updMsg", "فشل تحديث الجهاز، وتم التراجع عن الحركة: " + updRes.error.message, true);
+    }
+
+    await refreshAll();
+    openUpdatePanel(d.id);
+    setMsg("updMsg", "تم تحديث الجهاز وتسجيل الحركة في «آخر التحديثات».");
+  }
+
+  /* ============ اختيار الجهاز ============ */
+  function fillDevicePicker(prefix, keepSelection){
+    const searchEl = document.getElementById(prefix + "Search");
+    const sel = document.getElementById(prefix + "Device");
+    if (!searchEl || !sel) return;
+    const q = norm(searchEl.value);
+    const prev = sel.value;
+
+    let pool = devices;
+    if (q) {
+      pool = devices.filter(function(d){
+        return norm(d.facility).indexOf(q) !== -1 || norm(d.device_type).indexOf(q) !== -1
+          || norm(d.brand).indexOf(q) !== -1 || norm(d.governorate).indexOf(q) !== -1
+          || String(d.id) === q;
+      });
+    }
+
+    const shown = pool.slice(0, 200);
+    sel.innerHTML = "";
+    sel.add(new Option(shown.length ? "اختر الجهاز (" + shown.length + " نتيجة)..." : "لا يوجد جهاز مطابق", ""));
+    shown.forEach(function(d){ sel.add(new Option(deviceLabel(d), String(d.id))); });
+
+    if (keepSelection && prev && shown.some(function(d){ return String(d.id) === String(prev); })) sel.value = prev;
+    else if (shown.length === 1) sel.value = String(shown[0].id);
+  }
+
+  function pickerDevice(prefix){
+    const sel = document.getElementById(prefix + "Device");
+    return sel && sel.value ? deviceById(sel.value) : null;
+  }
+
+  function showDeviceInfo(prefix, d){
+    const box = document.getElementById(prefix + "DeviceInfo");
+    if (!box) return;
+    if (!d) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    box.innerHTML = "<strong>الجهاز المختار:</strong> " + esc(d.facility || "—") + " — " + esc(d.device_type || "—")
+      + " / " + esc(d.brand || "—") + " — " + esc(d.governorate || "—")
+      + " — الحالة التشغيلية: <strong>" + esc(d.operational_status || "شغال") + "</strong>"
+      + " — سنة التشغيل: " + esc(d.operating_year || "—")
+      + " — الرقم: #" + esc(d.id);
+  }
+
+  /* ============ 3. عقود الصيانة ============ */
+  function onContractDeviceChange(){
+    const d = pickerDevice("c");
+    showDeviceInfo("c", d);
+    if (!d) return;
+    const latest = contracts.filter(function(c){ return Number(c.device_id) === Number(d.id); })[0];
+    if (latest) {
+      document.getElementById("cStatus").value = latest.status || "يوجد";
+      document.getElementById("cNumber").value = latest.contract_number || "";
+      document.getElementById("cCompany").value = latest.company || "";
+      document.getElementById("cStart").value = dateOnly(latest.start_date);
+      document.getElementById("cEnd").value = dateOnly(latest.end_date);
+    }
+  }
+
+  async function submitContract(){
+    if (!sb) return setMsg("cMsg", "اتصل بـ Supabase أولاً.", true);
+    const d = pickerDevice("c");
+    if (!d) return setMsg("cMsg", "اختر الجهاز الأول.", true);
+
+    const status = document.getElementById("cStatus").value;
+    if (CONTRACT_STATUS_OPTIONS.indexOf(status) === -1) return setMsg("cMsg", "اختر حالة العقد.", true);
+
+    const start = document.getElementById("cStart").value || null;
+    const end = document.getElementById("cEnd").value || null;
+    if (start && end && end < start) return setMsg("cMsg", "تاريخ النهاية قبل تاريخ البداية.", true);
+
+    const payload = {
+      device_id: d.id,
+      status: status,
+      contract_number: document.getElementById("cNumber").value.trim() || null,
+      company: document.getElementById("cCompany").value.trim() || null,
+      start_date: start,
+      end_date: end,
+      notes: document.getElementById("cNotes").value.trim() || null
+    };
+
+    const res = await sb.from("maintenance_contracts").insert([payload]);
+    if (res.error) return setMsg("cMsg", "فشل حفظ العقد: " + res.error.message, true);
+
+    document.getElementById("cNumber").value = "";
+    document.getElementById("cCompany").value = "";
+    document.getElementById("cNotes").value = "";
+    setMsg("cMsg", "تم حفظ العقد للجهاز #" + d.id + ".");
+    await refreshAll();
+    renderContracts();
+  }
+
+  function renderContracts(){
+    const q = norm(document.getElementById("cListSearch").value);
+    const rows = contracts.map(function(c){
+      const d = deviceById(c.device_id) || {};
+      return {
+        id: c.id,
+        date: dateOnly(c.start_date) || dateOnly(c.created_at),
+        facility: d.facility || "—",
+        device: (d.device_type || "—") + " / " + (d.brand || "—") + " #" + c.device_id,
+        status: c.status || "—",
+        number: c.contract_number || "—",
+        company: c.company || "—",
+        start: dateOnly(c.start_date) || "—",
+        end: dateOnly(c.end_date) || "—",
+        notes: c.notes || "—"
+      };
+    }).filter(function(r){
+      if (!q) return true;
+      return norm(r.facility).indexOf(q) !== -1 || norm(r.device).indexOf(q) !== -1 || norm(r.number).indexOf(q) !== -1 || norm(r.company).indexOf(q) !== -1;
+    });
+
+    document.getElementById("contractsBody").innerHTML = rows.length
+      ? rows.map(function(r){
+          return "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.facility) + "</td><td>" + esc(r.device) + "</td><td>" + esc(r.status)
+            + "</td><td>" + esc(r.number) + "</td><td>" + esc(r.company) + "</td><td>" + esc(r.start) + "</td><td>" + esc(r.end) + "</td><td>" + esc(r.notes) + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="9">لا توجد عقود مسجّلة بعد.</td></tr>';
+  }
+
+  function exportContracts(){
+    if (!contracts.length) return alert("لا توجد عقود للتصدير.");
+    downloadCsv("عقود_الصيانة_" + todayStr() + ".csv",
+      ["المنشأة", "الجهاز", "الحالة", "رقم العقد", "الشركة", "من", "إلى", "ملاحظات"],
+      contracts.map(function(c){
+        const d = deviceById(c.device_id) || {};
+        return [d.facility || "", (d.device_type || "") + " / " + (d.brand || "") + " #" + c.device_id,
+          c.status || "", c.contract_number || "", c.company || "", dateOnly(c.start_date), dateOnly(c.end_date), c.notes || ""];
+      }));
+  }
+
+  /* ============ 4. الأعطال ============ */
+  function onFaultDeviceChange(){ showDeviceInfo("f", pickerDevice("f")); }
+
+  async function submitFault(){
+    if (!sb) return setMsg("fMsg", "اتصل بـ Supabase أولاً.", true);
+    const d = pickerDevice("f");
+    if (!d) return setMsg("fMsg", "اختر الجهاز الأول.", true);
+
+    const faultDate = document.getElementById("fFaultDate").value;
+    if (!faultDate) return setMsg("fMsg", "اختر تاريخ العطل.", true);
+
+    const repairDate = document.getElementById("fRepairDate").value || null;
+    if (repairDate && repairDate < faultDate) return setMsg("fMsg", "تاريخ الإصلاح قبل تاريخ العطل.", true);
+
+    const payload = {
+      device_id: d.id,
+      fault_date: faultDate,
+      is_down: document.getElementById("fIsDown").value === "true",
+      description: document.getElementById("fDescription").value.trim() || null,
+      repair_date: repairDate
+    };
+
+    const res = await sb.from("device_faults").insert([payload]);
+    if (res.error) return setMsg("fMsg", "فشل حفظ العطل: " + res.error.message, true);
+
+    document.getElementById("fDescription").value = "";
+    document.getElementById("fRepairDate").value = "";
+    setMsg("fMsg", "تم تسجيل العطل. حالة الجهاز اتحدّثت تلقائياً من الداتابيز.");
+    await refreshAll();
+    renderFaults();
+  }
+
+  function renderFaults(){
+    const rows = faults.slice(0, 200);
+    document.getElementById("faultsBody").innerHTML = rows.length
+      ? rows.map(function(f){
+          const d = deviceById(f.device_id) || {};
+          return "<tr><td>" + esc(dateOnly(f.fault_date)) + "</td><td>" + esc(d.facility || "—") + "</td><td>"
+            + esc((d.device_type || "—") + " / " + (d.brand || "—") + " #" + f.device_id) + "</td><td>"
+            + (f.is_down ? '<span class="badge b-fault">نعم</span>' : "لا") + "</td><td>" + esc(f.description || "—")
+            + "</td><td>" + esc(dateOnly(f.repair_date) || "—") + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="6">لا توجد أعطال مسجّلة بعد.</td></tr>';
+  }
+
+  function exportFaults(){
+    if (!faults.length) return alert("لا توجد أعطال للتصدير.");
+    downloadCsv("الأعطال_" + todayStr() + ".csv",
+      ["تاريخ العطل", "المحافظة", "المنشأة", "الجهاز", "معطل", "الوصف", "تاريخ الإصلاح"],
+      faults.map(function(f){
+        const d = deviceById(f.device_id) || {};
+        return [dateOnly(f.fault_date), d.governorate || "", d.facility || "", (d.device_type || "") + " / " + (d.brand || ""),
+          f.is_down ? "نعم" : "لا", f.description || "", dateOnly(f.repair_date)];
+      }));
+  }
+
+  /* ============ 5. التكهين ============ */
+  function onDecomDeviceChange(){ showDeviceInfo("d", pickerDevice("d")); }
+
+  async function submitDecommission(){
+    if (!sb) return setMsg("dMsg", "اتصل بـ Supabase أولاً.", true);
+    const d = pickerDevice("d");
+    if (!d) return setMsg("dMsg", "اختر الجهاز الأول.", true);
+
+    const decision = document.getElementById("dDecision").value;
+    if (DECOM_DECISIONS.indexOf(decision) === -1) return setMsg("dMsg", "اختر القرار.", true);
+
+    const dateVal = document.getElementById("dDate").value || todayStr();
+    const reason = document.getElementById("dReason").value.trim() || null;
+
+    const res = await sb.from("devices").update({
+      decommission_date: dateVal,
+      decommission_reason: reason,
+      operational_status: decision
+    }).eq("id", d.id);
+
+    if (res.error) return setMsg("dMsg", "فشل حفظ قرار التكهين: " + res.error.message, true);
+
+    document.getElementById("dReason").value = "";
+    setMsg("dMsg", "تم حفظ القرار للجهاز #" + d.id + " — " + decision + ".");
+    await refreshAll();
+    renderDecomList();
+  }
+
+  function renderDecomList(){
+    const rows = devices.filter(function(d){
+      return isScrapDevice(d) || d.decommission_date;
+    }).sort(function(a, b){
+      return String(b.decommission_date || "").localeCompare(String(a.decommission_date || ""));
+    });
+
+    document.getElementById("decomBody").innerHTML = rows.length
+      ? rows.slice(0, 300).map(function(d){
+          const st = d.operational_status === "تم التكهين" ? '<span class="badge b-scrap">تم التكهين</span>'
+            : (d.operational_status === "تحت التكهين" ? '<span class="badge b-update">تحت التكهين</span>' : esc(d.status_class || "—"));
+          return "<tr><td>" + esc(dateOnly(d.decommission_date) || "—") + "</td><td>" + st + "</td><td>" + esc(d.governorate || "—")
+            + "</td><td>" + esc(d.facility || "—") + "</td><td>" + esc((d.device_type || "—") + " / " + (d.brand || "—") + " #" + d.id)
+            + "</td><td>" + esc(d.brand || "—") + "</td><td>" + esc(d.operating_year || "—") + "</td><td>" + esc(d.decommission_reason || "—") + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="8">لا توجد أجهزة مكهّنة.</td></tr>';
+  }
+
+  function exportDecommission(){
+    const rows = devices.filter(function(d){ return isScrapDevice(d) || d.decommission_date; });
+    if (!rows.length) return alert("لا توجد أجهزة مكهّنة للتصدير.");
+    downloadCsv("التكهين_" + todayStr() + ".csv",
+      ["تاريخ القرار", "الحالة", "المحافظة", "المنشأة", "الجهاز", "الماركة", "سنة التشغيل", "السبب"],
+      rows.map(function(d){
+        return [dateOnly(d.decommission_date), d.operational_status || d.status_class || "", d.governorate || "", d.facility || "",
+          d.device_type || "", d.brand || "", d.operating_year || "", d.decommission_reason || ""];
+      }));
+  }
+
+  /* ============ 6. معدلات التردد ============ */
+  function switchUtilTab(sub, btn){
+    ["entry","kpi","export"].forEach(function(s){
+      document.getElementById("util-" + s).classList.toggle("hidden", s !== sub);
+    });
+    document.querySelectorAll("#tab-utilization .sub-tab").forEach(function(b){ b.classList.toggle("active", b === btn); });
+    if (sub === "entry") { syncUtilFacilityOptions(); }
+    if (sub === "kpi") { renderUtilKpis(); }
+  }
+
+  function syncUtilFacilityOptions(){
+    const gov = document.getElementById("uGov").value;
+    const sel = document.getElementById("uFacility");
+    const prev = sel.value;
+    const pool = gov ? devices.filter(function(d){ return d.governorate === gov; }) : devices;
+    const facilities = uniqSorted(pool.map(function(d){ return d.facility; }));
+    fillSelect("uFacility", facilities, "اختر المنشأة...", true);
+    if (prev && facilities.indexOf(prev) !== -1) sel.value = prev;
+    renderUtilEntry();
+  }
+
+  function facilityDevices(facility){
+    return devices.filter(function(d){ return d.facility === facility; });
+  }
+
+  async function renderUtilEntry(){
+    const date = document.getElementById("uDate").value || todayStr();
+    const facility = document.getElementById("uFacility").value;
+    const list = document.getElementById("uDeviceList");
+    const info = document.getElementById("uFacilityInfo");
+
+    if (!facility) {
+      list.innerHTML = '<div class="note">اختر المنشأة الأول عشان تظهر أجهزتها.</div>';
+      info.classList.add("hidden");
+      return;
+    }
+
+    const devs = facilityDevices(facility).filter(function(d){ return !isScrapDevice(d); });
+    info.classList.remove("hidden");
+    info.textContent = "المنشأة: " + facility + " — عدد الأجهزة: " + devs.length + " — التاريخ: " + date;
+
+    if (!sb) { list.innerHTML = '<div class="note">اتصل بـ Supabase الأول.</div>'; return; }
+
+    list.innerHTML = '<div class="note">جاري تحميل المبلّغ عنه لهذا اليوم...</div>';
+    const res = await sb.from("utilization_reports").select("device_id,cases").eq("report_date", date).eq("facility", facility);
+    if (res.error) {
+      list.innerHTML = "";
+      return setMsg("uMsg", "فشل تحميل المبلّغ عنه: " + res.error.message, true);
+    }
+    const existing = {};
+    (res.data || []).forEach(function(r){ existing[Number(r.device_id)] = r.cases; });
+
+    if (!devs.length) {
+      list.innerHTML = '<div class="note">المنشأة دي مالهاش أجهزة مسجّلة.</div>';
+      return;
+    }
+
+    list.innerHTML = devs.map(function(d){
+      const val = existing[Number(d.id)];
+      return '<div class="util-row">'
+        + '<div class="nm">' + esc(d.device_type || "—") + " / " + esc(d.brand || "—") + " — #" + d.id
+        + "<small>" + esc(d.governorate || "") + " — " + esc(d.operational_status || "شغال") + "</small></div>"
+        + '<input type="number" min="0" step="1" class="util-cases" data-device="' + d.id + '" placeholder="—" value="'
+        + (val == null ? "" : esc(val)) + '" />'
+        + "</div>";
+    }).join("");
+  }
+
+  function fillAllZero(){
+    document.querySelectorAll(".util-cases").forEach(function(inp){ if (inp.value === "") inp.value = "0"; });
+  }
+
+  function clearUtilInputs(){
+    document.querySelectorAll(".util-cases").forEach(function(inp){ inp.value = ""; });
+  }
+
+  async function saveUtilization(){
+    if (!sb) return setMsg("uMsg", "اتصل بـ Supabase أولاً.", true);
+    const date = document.getElementById("uDate").value;
+    const facility = document.getElementById("uFacility").value;
+    if (!date) return setMsg("uMsg", "اختر التاريخ.", true);
+    if (!facility) return setMsg("uMsg", "اختر المنشأة.", true);
+
+    const rows = [];
+    let bad = null;
+    document.querySelectorAll(".util-cases").forEach(function(inp){
+      if (inp.value === "") return;
+      const n = Number(inp.value);
+      if (!isFinite(n) || n < 0 || Math.floor(n) !== n) { bad = inp.value; return; }
+      rows.push({ device_id: Number(inp.dataset.device), report_date: date, cases: n });
+    });
+
+    if (bad !== null) return setMsg("uMsg", "فيه خانة فيها قيمة مش صحيحة: " + bad + ". الحالات لازم تكون رقم صحيح صفر أو أكتر.", true);
+    if (!rows.length) return setMsg("uMsg", "مفيش أي خانة متعبّية. الخانة الفاضية معناها «مش مبلّغ عنه» ومش بتتحفظ.", true);
+
+    const res = await sb.from("utilization_reports").upsert(rows, { onConflict: "device_id,report_date" });
+    if (res.error) return setMsg("uMsg", "فشل الحفظ: " + res.error.message, true);
+
+    setMsg("uMsg", "تم حفظ " + rows.length + " جهاز لتاريخ " + date + " في " + facility + ".");
+    await refreshAll();
+  }
+
+  async function fetchUtilRange(from, to, gov, sector, cap){
+    const max = cap || 50000;
+    const pageSize = 1000;
+    let offset = 0, all = [];
+    while (offset < max) {
+      let q = sb.from("utilization_reports").select("*").order("report_date", { ascending: true }).order("id", { ascending: true });
+      if (from) q = q.gte("report_date", from);
+      if (to) q = q.lte("report_date", to);
+      if (gov) q = q.eq("governorate", gov);
+      if (sector) q = q.eq("sector", sector);
+      const { data, error } = await q.range(offset, Math.min(offset + pageSize - 1, max - 1));
+      if (error) return { data: null, error: error, capped: false };
+      const chunk = data || [];
+      all = all.concat(chunk);
+      if (chunk.length < pageSize) return { data: all, error: null, capped: false };
+      offset += pageSize;
+    }
+    return { data: all, error: null, capped: true };
+  }
+
+  function aggregateUtil(rows){
+    const fac = new Map();
+    let total = 0;
+    const devSet = new Set();
+    const daySet = new Set();
+
+    rows.forEach(function(r){
+      const cases = Number(r.cases) || 0;
+      total += cases;
+      devSet.add(Number(r.device_id));
+      daySet.add(String(r.report_date).slice(0, 10));
+      const key = (r.governorate || "—") + "||" + (r.facility || "—");
+      if (!fac.has(key)) fac.set(key, { facility: r.facility || "—", governorate: r.governorate || "—", sector: r.sector || "—", cases: 0, devices: new Set(), days: new Set() });
+      const it = fac.get(key);
+      it.cases += cases;
+      it.devices.add(Number(r.device_id));
+      it.days.add(String(r.report_date).slice(0, 10));
+    });
+
+    const facilities = Array.from(fac.values()).map(function(x){
+      return { facility: x.facility, governorate: x.governorate, sector: x.sector, cases: x.cases, devices: x.devices.size, days: x.days.size, rate: x.devices.size ? (x.cases / x.devices.size) : 0 };
+    }).sort(function(a, b){ return b.cases - a.cases; });
+
+    function rollup(keyName){
+      const m = new Map();
+      facilities.forEach(function(f){
+        const k = f[keyName];
+        if (!m.has(k)) m.set(k, { name: k, cases: 0, devices: 0, days: 0 });
+        const it = m.get(k);
+        it.cases += f.cases; it.devices += f.devices; it.days = Math.max(it.days, f.days);
+      });
+      return Array.from(m.values()).map(function(x){
+        return { name: x.name, cases: x.cases, devices: x.devices, rate: x.devices ? x.cases / x.devices : 0 };
+      }).sort(function(a, b){ return b.cases - a.cases; });
+    }
+
+    return { total: total, devices: devSet.size, days: daySet.size, facilities: facilities, bySector: rollup("sector"), byGov: rollup("governorate") };
+  }
+
+  async function renderUtilKpis(){
+    if (!sb) return setMsg("kMsg", "اتصل بـ Supabase أولاً.", true);
+    setMsg("kMsg", "جاري حساب المؤشرات...");
+    const from = document.getElementById("kFrom").value || monthStartStr();
+    const to = document.getElementById("kTo").value || todayStr();
+    const gov = document.getElementById("kGov").value;
+    const sector = document.getElementById("kSector").value;
+
+    const res = await fetchUtilRange(from, to, gov, sector, 50000);
+    if (res.error) return setMsg("kMsg", "فشل تحميل البيانات: " + res.error.message, true);
+
+    const agg = aggregateUtil(res.data || []);
+    document.getElementById("kTotalCases").textContent = fmtNum(agg.total);
+    document.getElementById("kDevices").textContent = fmtNum(agg.devices);
+    document.getElementById("kRate").textContent = agg.devices ? (agg.total / agg.devices).toFixed(1) : "0";
+    document.getElementById("kDays").textContent = fmtNum(agg.days);
+
+    const top = agg.facilities[0];
+    const low = agg.facilities[agg.facilities.length - 1];
+    document.getElementById("kTop").textContent = top ? (top.facility + " — " + fmtNum(top.cases)) : "—";
+    document.getElementById("kLow").textContent = (low && agg.facilities.length > 1) ? (low.facility + " — " + fmtNum(low.cases)) : "—";
+
+    document.getElementById("kFacBody").innerHTML = agg.facilities.length
+      ? agg.facilities.map(function(f){
+          return "<tr><td>" + esc(f.facility) + "</td><td>" + esc(f.governorate) + "</td><td>" + esc(f.sector) + "</td><td>"
+            + fmtNum(f.cases) + "</td><td>" + fmtNum(f.devices) + "</td><td>" + f.rate.toFixed(1) + "</td><td>" + fmtNum(f.days) + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="7">لا توجد بيانات في الفترة دي.</td></tr>';
+
+    document.getElementById("kSectorBody").innerHTML = agg.bySector.length
+      ? agg.bySector.map(function(x){ return "<tr><td>" + esc(x.name) + "</td><td>" + fmtNum(x.cases) + "</td><td>" + fmtNum(x.devices) + "</td><td>" + x.rate.toFixed(1) + "</td></tr>"; }).join("")
+      : '<tr><td colspan="4">لا توجد بيانات.</td></tr>';
+
+    document.getElementById("kGovBody").innerHTML = agg.byGov.length
+      ? agg.byGov.map(function(x){ return "<tr><td>" + esc(x.name) + "</td><td>" + fmtNum(x.cases) + "</td><td>" + fmtNum(x.devices) + "</td><td>" + x.rate.toFixed(1) + "</td></tr>"; }).join("")
+      : '<tr><td colspan="4">لا توجد بيانات.</td></tr>';
+
+    setMsg("kMsg", res.capped ? "تم حساب المؤشرات على أول 50,000 صف. ضيّق الفترة لو محتاج أرقام كاملة." : "الفترة: " + from + " إلى " + to + " — عدد الصفوف: " + (res.data || []).length);
+  }
+
+  async function exportUtilizationSheet(){
+    if (!sb) return setMsg("eMsg", "اتصل بـ Supabase أولاً.", true);
+    const from = document.getElementById("eFrom").value;
+    const to = document.getElementById("eTo").value;
+    const gov = document.getElementById("eGov").value;
+    const sector = document.getElementById("eSector").value;
+    if (from && to && to < from) return setMsg("eMsg", "تاريخ النهاية قبل تاريخ البداية.", true);
+
+    setMsg("eMsg", "جاري تجهيز الشيت...");
+    const res = await fetchUtilRange(from, to, gov, sector, 50000);
+    if (res.error) return setMsg("eMsg", "فشل تحميل البيانات: " + res.error.message, true);
+    const rows = res.data || [];
+    if (!rows.length) return setMsg("eMsg", "مفيش بيانات في الفترة دي.", true);
+
+    rows.sort(function(a, b){
+      const d = String(a.report_date).localeCompare(String(b.report_date));
+      if (d !== 0) return d;
+      return String(a.facility || "").localeCompare(String(b.facility || ""), "ar");
+    });
+
+    downloadCsv("معدلات_التردد_" + (from || "البداية") + "_" + (to || todayStr()) + ".csv",
+      ["التاريخ", "المحافظة", "القطاع", "المنشأة", "الجهاز", "الماركة", "عدد الحالات"],
+      rows.map(function(r){
+        const d = deviceById(r.device_id) || {};
+        return [dateOnly(r.report_date), r.governorate || d.governorate || "", r.sector || d.sector || "",
+          r.facility || d.facility || "", d.device_type || "", d.brand || "", r.cases == null ? "" : r.cases];
+      }));
+
+    setMsg("eMsg", "تم تنزيل " + rows.length.toLocaleString() + " صف." + (res.capped ? " (الحد الأقصى 50,000 صف — ضيّق الفترة لبقية البيانات)" : ""));
+  }
+
+  /* ============ 7. آخر التحديثات ============ */
+  function setLogQuickDate(mode){
+    if (mode === "today") {
+      document.getElementById("logFrom").value = todayStr();
+      document.getElementById("logTo").value = todayStr();
+    } else if (mode === "7d") {
+      document.getElementById("logFrom").value = daysAgoStr(7);
+      document.getElementById("logTo").value = todayStr();
+    } else {
+      document.getElementById("logFrom").value = "";
+      document.getElementById("logTo").value = "";
+    }
+    renderLogs();
+  }
+
+  function badgeForType(t){
+    const v = String(t || "").toLowerCase();
+    if (v === "install" || v === "تركيب") return '<span class="badge b-install">تركيب</span>';
+    if (v === "scrap" || v === "تكهين") return '<span class="badge b-scrap">تكهين</span>';
+    if (v === "transfer" || v === "نقل") return '<span class="badge b-transfer">نقل</span>';
+    return '<span class="badge b-update">تحديث</span>';
+  }
+
+  function renderLogs(){
+    const from = document.getElementById("logFrom").value;
+    const to = document.getElementById("logTo").value;
+    const gov = document.getElementById("logGov").value;
+    const type = document.getElementById("logType").value;
+
+    const list = movements.filter(function(m){
+      const d = dateOnly(m.movement_date || m.created_at);
+      return (!from || d >= from) && (!to || d <= to)
+        && (!gov || m.governorate === gov || m.from_governorate === gov)
+        && (!type || String(m.movement_type || "").toLowerCase() === type);
+    });
+
+    document.getElementById("logsBody").innerHTML = list.length
+      ? list.map(function(m){
+          const d = dateOnly(m.movement_date || m.created_at);
+          const toTxt = (m.governorate || "—") + " / " + (m.facility || "—");
+          const fromTxt = m.from_governorate ? (m.from_governorate + " / " + (m.from_facility || "—")) : "—";
+          const devTxt = (m.device_type || "—") + " (" + (m.brand || "—") + ")";
+          const delBtn = '<button class="danger small" onclick="undoMovement(' + m.id + ')">إلغاء</button>';
+          return "<tr><td>" + esc(d) + "</td><td>" + badgeForType(m.movement_type) + "</td><td>" + esc(toTxt)
+            + "</td><td>" + esc(fromTxt) + "</td><td>" + esc(devTxt) + "</td><td>" + esc(m.status_class || "—")
+            + "</td><td>" + esc(m.notes || "—") + "</td><td>" + delBtn + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="8">لا توجد تحديثات مطابقة للفلاتر الحالية.</td></tr>';
+  }
+
+  function buildRestorePatch(m){
+    const keys = ["prev_facility","prev_governorate","prev_device_type","prev_operating_year","prev_status_class"];
+    const any = keys.some(function(k){ return (k in m) && m[k] != null; });
+    if (!any) return {};
+    const patch = {};
+    if (m.prev_facility != null) patch.facility = m.prev_facility;
+    if (m.prev_governorate != null) patch.governorate = m.prev_governorate;
+    if (m.prev_device_type != null) patch.device_type = m.prev_device_type;
+    if (m.prev_operating_year != null) patch.operating_year = m.prev_operating_year;
+    if (m.prev_status_class != null) patch.status_class = m.prev_status_class;
+    if ("prev_brand" in m) patch.brand = m.prev_brand;
+    return patch;
+  }
+
+  async function undoMovement(id){
+    if (!sb) return setMsg("logsMsg", "اتصل بـ Supabase أولاً.", true);
+    const m = movements.find(function(x){ return Number(x.id) === Number(id); });
+    if (!m) return setMsg("logsMsg", "الحركة مش موجودة في البيانات المحمّلة. اعمل تحديث للبيانات وجرب تاني.", true);
+
+    const deviceId = m.prev_device_id || m.device_id;
+    const patch = buildRestorePatch(m);
+    const canRestore = deviceId && Object.keys(patch).length > 0;
+
+    if (!canRestore) {
+      if (!confirm("الحركة دي قديمة ومفيهاش بيانات سابقة (prev_*) عشان نرجّع منها الجهاز.\nلو كمّلت، هيتحذف سطر الحركة بس، وبيانات الجهاز هتفضل زي ما هي.\n\nتكمل؟")) return;
+      const delOnly = await sb.from("device_movements").delete().eq("id", m.id);
+      if (delOnly.error) return setMsg("logsMsg", "فشل حذف الحركة: " + delOnly.error.message, true);
+      setMsg("logsMsg", "تم حذف الحركة. بيانات الجهاز ما اتغيّرتش لأن مفيش بيانات سابقة محفوظة.");
+      await refreshAll();
+      return;
+    }
+
+    const d = deviceById(deviceId);
+    const lines = [];
+    if ("facility" in patch) lines.push("المنشأة: من «" + (d ? d.facility || "—" : "—") + "» إلى «" + (patch.facility || "—") + "»");
+    if ("governorate" in patch) lines.push("المحافظة: «" + (patch.governorate || "—") + "»");
+    if ("device_type" in patch) lines.push("نوع الجهاز: «" + (patch.device_type || "—") + "»");
+    if ("brand" in patch) lines.push("الماركة: «" + (patch.brand || "—") + "»");
+    if ("operating_year" in patch) lines.push("سنة التشغيل: «" + (patch.operating_year == null ? "—" : patch.operating_year) + "»");
+    if ("status_class" in patch) lines.push("تصنيف العمر: «" + (patch.status_class || "—") + "»");
+
+    if (!confirm("هيتم إرجاع الجهاز #" + deviceId + " للبيانات اللي قبِل الحركة:\n\n" + lines.join("\n") + "\n\nوبعدها يتحذف سطر الحركة. تكمل؟")) return;
+
+    const res = await sb.from("devices").update(patch).eq("id", deviceId);
+    if (res.error) return setMsg("logsMsg", "فشل إرجاع الجهاز، والحركة لسه موجودة: " + res.error.message, true);
+
+    const del = await sb.from("device_movements").delete().eq("id", m.id);
+    if (del.error) return setMsg("logsMsg", "تم إرجاع بيانات الجهاز، لكن حذف الحركة فشل: " + del.error.message + " — امسحها يدوي من الجدول عشان ما تتلغبطش.", true);
+
+    setMsg("logsMsg", "تم إلغاء الحركة وإرجاع الجهاز #" + deviceId + " لبياناته السابقة.");
+    await refreshAll();
+  }
+
+  /* ============ 8. متابعة التسجيلات ============ */
+  function profileLabel(uid){
+    if (!uid) return "غير معروف";
+    const p = profiles.find(function(x){ return String(x.user_id) === String(uid); });
+    return p && p.email ? p.email : String(uid).slice(0, 8);
+  }
+
+  function setRegQuickDate(mode){
+    if (mode === "today") {
+      document.getElementById("rFrom").value = todayStr();
+      document.getElementById("rTo").value = todayStr();
+    } else if (mode === "7d") {
+      document.getElementById("rFrom").value = daysAgoStr(7);
+      document.getElementById("rTo").value = todayStr();
+    } else if (mode === "month") {
+      document.getElementById("rFrom").value = monthStartStr();
+      document.getElementById("rTo").value = todayStr();
+    } else {
+      document.getElementById("rFrom").value = "";
+      document.getElementById("rTo").value = "";
+    }
+    renderRegistrations();
+  }
+
+  let regRows = [];
+
+  async function renderRegistrations(){
+    const from = document.getElementById("rFrom").value;
+    const to = document.getElementById("rTo").value;
+    const gov = document.getElementById("rGov").value;
+    const sector = document.getElementById("rSector").value;
+    const kind = document.getElementById("rKind").value;
+    setMsg("regMsg", "جاري تجميع التسجيلات...");
+
+    const rows = [];
+
+    contracts.forEach(function(c){
+      const d = deviceById(c.device_id) || {};
+      rows.push({
+        kind: "contract", kindLabel: "عقد صيانة",
+        date: dateOnly(c.start_date) || dateOnly(c.created_at),
+        created: dateOnly(c.created_at), user: profileLabel(c.created_by),
+        gov: d.governorate || "", sector: d.sector || "", facility: d.facility || "",
+        detail: (c.status || "") + " — " + (c.contract_number || "بدون رقم") + " — " + (c.company || "بدون شركة")
+      });
+    });
+
+    faults.forEach(function(f){
+      const d = deviceById(f.device_id) || {};
+      rows.push({
+        kind: "fault", kindLabel: "عطل",
+        date: dateOnly(f.fault_date), created: dateOnly(f.created_at), user: profileLabel(f.created_by),
+        gov: d.governorate || "", sector: d.sector || "", facility: d.facility || "",
+        detail: (f.is_down ? "معطل" : "غير معطل") + " — " + (f.description || "بدون وصف") + (f.repair_date ? " — تم الإصلاح " + dateOnly(f.repair_date) : "")
+      });
+    });
+
+    devices.forEach(function(d){
+      if (!d.decommission_date && !isScrapDevice(d)) return;
+      rows.push({
+        kind: "decom", kindLabel: "تكهين",
+        date: dateOnly(d.decommission_date), created: "", user: "غير متاح",
+        gov: d.governorate || "", sector: d.sector || "", facility: d.facility || "",
+        detail: (d.operational_status || "—") + " — " + (d.decommission_reason || "بدون سبب") + " — #" + d.id
+      });
+    });
+
+    if (sb) {
+      const uRes = await fetchUtilRange(from, to, gov, sector, 20000);
+      if (uRes.error) setMsg("regMsg", "فشل تحميل معدلات التردد: " + uRes.error.message, true);
+      (uRes.data || []).forEach(function(u){
+        rows.push({
+          kind: "util", kindLabel: "معدل تردد",
+          date: dateOnly(u.report_date), created: dateOnly(u.created_at), user: profileLabel(u.created_by),
+          gov: u.governorate || "", sector: u.sector || "", facility: u.facility || "",
+          detail: "عدد الحالات: " + u.cases + " — جهاز #" + u.device_id
+        });
+      });
+    } else {
+      setMsg("regMsg", "اتصل بـ Supabase الأول.", true);
+    }
+
+    regRows = rows.filter(function(r){
+      return (!from || (r.date && r.date >= from)) && (!to || (r.date && r.date <= to))
+        && (!gov || r.gov === gov) && (!sector || r.sector === sector)
+        && (!kind || r.kind === kind);
+    }).sort(function(a, b){ return String(b.date || "").localeCompare(String(a.date || "")); });
+
+    document.getElementById("regBody").innerHTML = regRows.length
+      ? regRows.slice(0, 1000).map(function(r){
+          return "<tr><td>" + esc(r.kindLabel) + "</td><td>" + esc(r.date || "—") + "</td><td>" + esc(r.created || "—")
+            + "</td><td>" + esc(r.user) + "</td><td>" + esc(r.gov || "—") + "</td><td>" + esc(r.sector || "—")
+            + "</td><td>" + esc(r.facility || "—") + "</td><td>" + esc(r.detail) + "</td></tr>";
+        }).join("")
+      : '<tr><td colspan="8">لا توجد تسجيلات مطابقة للفلاتر.</td></tr>';
+
+    if (regRows.length) setMsg("regMsg", "عدد التسجيلات: " + regRows.length.toLocaleString() + (regRows.length > 1000 ? " (معروض أول 1000 — التصدير فيه الكل)" : ""));
+    else setMsg("regMsg", "");
+  }
+
+  function exportRegistrations(){
+    if (!regRows.length) return alert("لا توجد تسجيلات للتصدير.");
+    downloadCsv("متابعة_التسجيلات_" + todayStr() + ".csv",
+      ["النوع", "التاريخ", "تاريخ التسجيل", "المستخدم", "المحافظة", "القطاع", "المنشأة", "التفاصيل"],
+      regRows.map(function(r){ return [r.kindLabel, r.date || "", r.created || "", r.user, r.gov, r.sector, r.facility, r.detail]; }));
+  }
+
+  /* ============ التشغيل ============ */
+  populateStaticLists();
+  syncStatusFromYear();
+  syncNewDeviceCombos();
+  fillDevicePicker("c", false);
+  fillDevicePicker("f", false);
+  fillDevicePicker("d", false);
+  applyRoleMode();
+  let u = "", k = "";
+  try { u = localStorage.getItem(KEY_URL) || ""; k = localStorage.getItem(KEY_ANON) || ""; } catch (e) {}
+  document.getElementById("sbUrl").value = u;
+  document.getElementById("sbKey").value = k;
+  if (u && k) { initSb(u, k); refreshAll(); }
+</script>
+</body>
+</html>
